@@ -6,9 +6,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "ase>=3.24.0",
-    "fastmcp[tasks]>=2.14.5,<3",
+    "fastmcp>=4.2.0,<5",
     "matplotlib>=3.9.0",
-    "mcp[cli]>=1.4.1,<2",
+    "mcp[cli]>=2.0.0,<3",
     "pydocket>=0.13.0",
     "pymatgen>=2025.3.10",
     "starlette>=0.37.0",
