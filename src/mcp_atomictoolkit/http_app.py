@@ -171,6 +171,7 @@ TOOL_NAMES = [
     "surface_energy_workflow",
     "submit_neb_job",
     "submit_phonon_job",
+    "submit_phonopy_bands_job",
 ]
 
 
