@@ -75,7 +75,9 @@ def _attach_trajectory_writer(
         trajectory_path.unlink()
 
     def _write_extxyz():
-        write(str(trajectory_path), atoms, format=fmt, append=True)
+        # First frame creates the file; subsequent frames append.
+        append = trajectory_path.exists()
+        write(str(trajectory_path), atoms, format=fmt, append=append)
 
     md.attach(_write_extxyz, interval=interval)
 
