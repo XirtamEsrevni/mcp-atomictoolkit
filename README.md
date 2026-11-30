@@ -42,6 +42,8 @@ If you need atomistic workflows exposed as MCP tools (instead of hand-wiring scr
 - **Analytical fits**: Lennard-Jones, Morse, and Buckingham pair potentials (Render-friendly)
 - **Optimization** and **single-point** energy/forces/stress
 - **Molecular dynamics**: Velocity Verlet, Langevin, NVT Berendsen, **NPT Berendsen**
+- **Background jobs**: MD, NEB, phonons (ASE and phonopy), with `get_job` / `list_jobs` / `cancel_job`
+- **Phonopy** (optional): DOS, band structure, and thermal properties (free energy, entropy, heat capacity)
 - **Recipe tool** `relax_and_md_workflow` (relax then MD)
 - **Isotropic bulk modulus** from a 5-point energy-vs-strain fit
 - **Analysis outputs**: RDF + coordination, MSD + thermo trends, VACF + diffusion
@@ -85,6 +87,10 @@ macOS (Homebrew): `brew install openkim-models kim-api` then `pip install -e ".[
 
 Without the extra, use `calculator_name='auto'`, `'emt'`, `'orb'`, or `'nequix'`. Runtime code already falls back when KIM is missing. EMT covers Al, Cu, Ag, Au, Ni, Pd, and Pt.
 
+Optional extras:
+- `pip install phonopy` (or `pip install -e '.[phonopy]'`) for phonopy DOS / bands / thermal properties
+- `pip install -e '.[discovery]'` for Matbench Discovery MLIPs (large; blocked on Render)
+
 ### 3) Run locally
 
 ```bash
@@ -125,7 +131,9 @@ Expected response:
 
 Main MCP tools exposed by the server:
 
+**Core**
 - `list_workspace_capabilities_workflow`
+- `list_discovery_calculators_workflow`
 - `build_structure_workflow`
 - `import_structure_workflow`
 - `manipulate_structure_workflow`
@@ -138,6 +146,24 @@ Main MCP tools exposed by the server:
 - `relax_and_md_workflow`
 - `analyze_trajectory_workflow`
 - `autocorrelation_workflow`
+
+**Background jobs**
+- `submit_md_job` / `get_job` / `list_jobs` / `cancel_job`
+- `submit_neb_job`
+- `submit_phonon_job` / `submit_phonon_bands_job` (ASE finite-displacement)
+- `submit_phonopy_job` / `submit_phonopy_bands_job` (phonopy DOS / bands + thermal; requires phonopy, disabled on Render)
+
+**Recipes & analysis**
+- `equation_of_state_workflow`
+- `vacancy_formation_workflow`
+- `surface_energy_workflow`
+- `add_adsorbate_workflow`
+- `convert_structure_workflow` / `standardize_cell_workflow`
+- `fit_lj_and_save` / `fit_morse_and_save` / `fit_buckingham_and_save`
+- `batch_single_point` / `batch_optimize`
+- `coordination_analysis` / `structure_rmsd`
+- `export_lammps_data`
+- `list_catalog_entries` / `list_registered_calculators`
 
 Legacy aliases are also registered: `build_structure`, `read_structure_file`, `write_structure_file`, `optimize_with_mlip`.
 
@@ -185,7 +211,9 @@ docker run --rm -p 7860:7860 mcp-atomictoolkit
 src/mcp_atomictoolkit/
   mcp_server.py          # FastMCP tool definitions
   http_app.py            # Starlette app + routing/endpoints
+  extra_tools.py         # Registration of recipe / job / analysis tools
   workflows/core.py      # High-level workflow orchestration
+  workflows/phonopy_job.py  # Phonopy DOS + bands/thermal
   analysis/              # Structure/trajectory/VACF analysis logic
   structure_operations.py
   optimizers.py
@@ -246,6 +274,11 @@ Paste an existing geometry with `import_structure_workflow` (`xyz`, `cif`, or `p
 
 Every energy/MD result includes `calculator_requested`, `calculator_used`, and `calculator_fallbacks` so an EMT copper run is not mistaken for an MLIP result.
 
+### Phonons
+
+- ASE finite-displacement: `submit_phonon_job` (DOS), `submit_phonon_bands_job` (bands)
+- Phonopy (optional, disabled on Render): `submit_phonopy_job` (DOS), `submit_phonopy_bands_job` (bands + thermal properties CSV/PNG)
+
 ---
 
 ## 📈 GitHub Pulse
@@ -260,8 +293,8 @@ Every energy/MD result includes `calculator_requested`, `calculator_used`, and `
 
 - Keep outputs file-based and artifact-friendly.
 - When adding tools, usually update both:
-  - `workflows/core.py`
-  - `mcp_server.py`
+  - `workflows/core.py` or the relevant module
+  - `extra_tools.py` (registration)
   - `http_app.py` `TOOL_NAMES`
 - Preserve `http_app.py` compatibility behavior unless intentionally changing deployment contracts.
 
