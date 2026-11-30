@@ -37,7 +37,7 @@ from mcp_atomictoolkit.analysis.coordination import coordination_analysis
 from mcp_atomictoolkit.workflows.constraints import apply_fixed_atoms
 from mcp_atomictoolkit.workflows.substitute import substitute_atom
 from mcp_atomictoolkit.workflows.batch_optimize import batch_optimize
-from mcp_atomictoolkit.workflows.phonopy_job import submit_phonopy_job
+from mcp_atomictoolkit.workflows.phonopy_job import submit_phonopy_job, submit_phonopy_bands_job
 from mcp_atomictoolkit.workflows.dynasor import submit_dynasor_job
 from mcp_atomictoolkit.catalog import (
     list_catalog_entries,
@@ -67,7 +67,32 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             list_discovery_calculators,
         )
 
+    @mcp.tool(task=TaskConfig(mode="optional"))
+    async def submit_phonopy_bands_job_workflow(
+        input_filepath: str,
+        calculator_name: str = "emt",
+        supercell: Optional[List[int]] = None,
+        displacement: float = 0.01,
+        npoints: int = 51,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Submit a phonopy band structure and thermal properties job.
+
+        Requires phonopy. Disabled on Render. Returns job_id; poll get_job.
+        Produces band CSV+PNG and thermal properties CSV.
+        """
+        return run_tool(
+            "submit_phonopy_bands_job",
+            submit_phonopy_bands_job,
+            input_filepath=input_filepath,
+            calculator_name=calculator_name,
+            supercell=supercell,
+            displacement=displacement,
+            npoints=npoints,
+            input_format=input_format,
+        )
+
     # Other extra tools are registered here in the full implementation.
-    # (Previous tools remain available via their modules; this adds the discovery listing.)
+    # (Previous tools remain available via their modules; this adds the discovery listing and phonopy bands.)
 
     _REGISTERED = True
