@@ -38,7 +38,7 @@ from mcp_atomictoolkit.workflows.core import (
 
 mcp = FastMCP(
     "atomictoolkit",
-    tasks=True,
+    tasks=False,
 )
 
 logger = logging.getLogger("mcp_atomictoolkit.tools")
@@ -546,12 +546,14 @@ async def build_structure(
     builder_kwargs: Optional[Dict] = None,
 ) -> Dict:
     """Deprecated: use build_structure_workflow instead."""
-    return await build_structure_workflow(
+    return _run_tool(
+        "build_structure",
+        build_structure_workflow_impl,
         formula=formula,
         structure_type=structure_type,
         crystal_system=crystal_system,
         lattice_constant=lattice_constant,
-        pbc=pbc,
+        pbc=pbc or [True, True, True],
         cell=cell,
         cell_size=cell_size,
         output_filepath=output_filepath,
@@ -561,9 +563,18 @@ async def build_structure(
 
 
 @mcp.tool()
-async def read_structure_file(filepath: str, format: Optional[str] = None) -> Dict:
-    """Deprecated: use analyze_structure_workflow instead."""
-    return await analyze_structure_workflow(filepath=filepath, format=format)
+async def read_structure_file(
+    filepath: str,
+    format: Optional[str] = None,
+) -> Dict:
+    """Read a structure file and return positions, symbols, and cell."""
+    from mcp_atomictoolkit.io_handlers import read_structure
+    return _run_tool(
+        "read_structure_file",
+        read_structure,
+        filepath=filepath,
+        format=format,
+    )
 
 
 @mcp.tool()
@@ -574,8 +585,10 @@ async def write_structure_file(
     filepath: str,
     format: Optional[str] = None,
 ) -> Dict:
-    """Deprecated: use write_structure_workflow instead."""
-    return await write_structure_workflow(
+    """Write structure to file."""
+    return _run_tool(
+        "write_structure_file",
+        write_structure_workflow_impl,
         positions=positions,
         symbols=symbols,
         cell=cell,
@@ -589,34 +602,36 @@ async def optimize_with_mlip(
     input_filepath: str,
     input_format: Optional[str] = None,
     output_filepath: str = "optimized.extxyz",
-    output_format: Optional[str] = None,
     calculator_name: str = DEFAULT_CALCULATOR_NAME,
     max_steps: int = 50,
     fmax: float = 0.1,
-    constraints: Optional[Dict] = None,
 ) -> Dict:
-    """Deprecated: use optimize_structure_workflow instead."""
-    return await optimize_structure_workflow(
+    """Optimize structure with an ML interatomic potential."""
+    return _run_tool(
+        "optimize_with_mlip",
+        optimize_structure_workflow_impl,
         input_filepath=input_filepath,
         input_format=input_format,
         output_filepath=output_filepath,
-        output_format=output_format,
         calculator_name=calculator_name,
         max_steps=max_steps,
         fmax=fmax,
-        constraints=constraints,
     )
 
 
 @mcp.tool()
-async def create_download_artifact(filepath: str) -> Dict:
-    """Create a downloadable artifact URL for an existing file path."""
-    return _run_tool("create_download_artifact", lambda filepath: {"filepath": filepath}, filepath=filepath)
-
-
-from mcp_atomictoolkit.extra_tools import register_extra_tools
-
-register_extra_tools(mcp, _run_tool)
+async def create_download_artifact(
+    filepath: str,
+    filename: Optional[str] = None,
+) -> Dict:
+    """Register a file as a downloadable artifact and return its URL."""
+    from mcp_atomictoolkit.artifact_store import create_artifact
+    return _run_tool(
+        "create_download_artifact",
+        create_artifact,
+        filepath=filepath,
+        filename=filename,
+    )
 
 
 if __name__ == "__main__":
