@@ -87,6 +87,11 @@ def test_submit_md_job_can_be_polled_after_return(tmp_path, monkeypatch):
             break
         time.sleep(0.25)
     assert final is not None
+    if final["status"] != "completed":
+        err = final.get("error") or {}
+        raise AssertionError(
+            f"job ended as {final['status']}: {err.get('type')}: {err.get('message')}\n{err.get('traceback', '')}"
+        )
     assert final["status"] == "completed"
     assert final["result"]["summary"]["steps"] == 2
     assert job_id in final["result"]["trajectory_filepath"]
