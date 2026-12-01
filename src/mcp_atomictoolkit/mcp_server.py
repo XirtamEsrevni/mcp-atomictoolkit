@@ -19,7 +19,6 @@ from fastmcp import FastMCP
 
 from mcp_atomictoolkit.artifact_store import with_downloadable_artifacts
 from mcp_atomictoolkit.calculators import DEFAULT_CALCULATOR_NAME
-from mcp_atomictoolkit.task_support import apply_task_support_patches
 from mcp_atomictoolkit.workflows.core import (
     analyze_structure_workflow as analyze_structure_workflow_impl,
     analyze_trajectory_workflow as analyze_trajectory_workflow_impl,
@@ -36,7 +35,6 @@ from mcp_atomictoolkit.workflows.core import (
     write_structure_workflow as write_structure_workflow_impl,
 )
 
-apply_task_support_patches()
 
 mcp = FastMCP(
     "atomictoolkit",

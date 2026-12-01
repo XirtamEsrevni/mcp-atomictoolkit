@@ -1,3 +1,5 @@
+import pytest
+pytest.skip("FastMCP tasks removed in 4.x; server uses JobStore", allow_module_level=True)
 import asyncio
 
 import pytest
