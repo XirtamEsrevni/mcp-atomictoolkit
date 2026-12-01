@@ -66,6 +66,13 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             list_discovery_calculators,
         )
 
+    
+    @mcp.tool()
+    async def list_xnn_models_workflow() -> Dict:
+        """List available MolSSI xnn foundation models (requires optional [xnn] extra)."""
+        from mcp_atomictoolkit.calculators import list_xnn_models
+        return list_xnn_models()
+
     @mcp.tool()
     async def submit_phonopy_bands_job(
         input_filepath: str,
