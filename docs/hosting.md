@@ -8,7 +8,7 @@ A public MCP server needs a process that stays up and speaks Streamable HTTP. Th
 
 - Free CPU Space, public URL, port `7860` (this repo already uses that).
 - Cold starts exist, but the Space stays associated with a stable URL clients can bookmark.
-- Use the default `Dockerfile` in this repo (ASE + EMT + pymatgen only).
+- Use the default `Dockerfile` in this repo (ASE + EMT + pymatgen only), or the pre-built slim image from GHCR.
 
 Create a Space → SDK **Docker** → point it at this repository. Health check: `GET /healthz`. MCP endpoint: `POST /`. Server card: `GET /.well-known/mcp/server-card.json`.
 
@@ -20,10 +20,24 @@ Create a Space → SDK **Docker** → point it at this repository. Health check:
 
 ## Image flavors
 
-| File | What you get | Use when |
+| File / Image | What you get | Use when |
 | --- | --- | --- |
-| `Dockerfile` | ASE, pymatgen, FastMCP, EMT | Public free host |
-| `Dockerfile.full` | + OpenKIM + Orb + Nequix | Paid box with ≥8 GB RAM |
+| `Dockerfile` / `ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest` | ASE, pymatgen, FastMCP, EMT | Public free host |
+| `Dockerfile.full` / `ghcr.io/xirtamesrevni/mcp-atomictoolkit:full` | + OpenKIM + Orb + Nequix | Paid box with ≥8 GB RAM |
+
+Pre-built images are published to GHCR after every successful CI on `main`:
+
+```bash
+# slim (recommended)
+docker pull ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest
+docker run --rm -p 7860:7860 ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest
+
+# full
+docker pull ghcr.io/xirtamesrevni/mcp-atomictoolkit:full
+docker run --rm -p 7860:7860 ghcr.io/xirtamesrevni/mcp-atomictoolkit:full
+```
+
+Build locally if preferred:
 
 ```bash
 # lite, what users should hit
