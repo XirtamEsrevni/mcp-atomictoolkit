@@ -199,12 +199,35 @@ uvicorn mcp_atomictoolkit.http_app:app --host 0.0.0.0 --port $PORT
 
 ### Docker
 
-The image installs `libkim-api-dev` and the optional `[kim]` extra.
+Pre-built images are published to GitHub Container Registry on every successful merge to `main` (after tests pass).
+
+**Slim image** (ASE + EMT + pymatgen; recommended for free hosts and most users):
 
 ```bash
+docker pull ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest
+docker run --rm -p 7860:7860 ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest
+```
+
+**Full image** (adds OpenKIM + Orb + Nequix; requires more RAM):
+
+```bash
+docker pull ghcr.io/xirtamesrevni/mcp-atomictoolkit:full
+docker run --rm -p 7860:7860 ghcr.io/xirtamesrevni/mcp-atomictoolkit:full
+```
+
+Build locally if preferred:
+
+```bash
+# slim
 docker build -t mcp-atomictoolkit .
 docker run --rm -p 7860:7860 mcp-atomictoolkit
+
+# full
+docker build -f Dockerfile.full -t mcp-atomictoolkit:full .
+docker run --rm -p 7860:7860 mcp-atomictoolkit:full
 ```
+
+After the first push, confirm the package visibility is public under the repository Packages tab if anonymous pulls fail.
 
 ---
 
@@ -311,4 +334,3 @@ MIT — see `LICENSE`.
 ## MCP Protocol
 
 This server targets the **2026-07-28** MCP revision via FastMCP 4.x. It supports stateless requests and remains compatible with older handshake-era clients.
-
