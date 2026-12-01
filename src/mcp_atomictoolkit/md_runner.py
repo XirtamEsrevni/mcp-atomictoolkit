@@ -11,11 +11,7 @@ from ase.io import Trajectory, write
 from ase.md.langevin import Langevin
 from ase.md.nptberendsen import NPTBerendsen
 from ase.md.nvtberendsen import NVTBerendsen
-from ase.md.velocitydistribution import (
-    MaxwellBoltzmannDistribution,
-    Stationary,
-    ZeroRotation,
-)
+from ase.md.velocitydistribution import thermalize_momenta
 from ase.md.verlet import VelocityVerlet
 from ase.md.logger import MDLogger
 
@@ -75,16 +71,21 @@ def _attach_trajectory_writer(
         trajectory_path.unlink()
 
     def _write_extxyz():
-        write(str(trajectory_path), atoms, format=fmt, append=True)
+        # First frame creates the file; subsequent frames append.
+        append = trajectory_path.exists()
+        write(str(trajectory_path), atoms, format=fmt, append=append)
 
     md.attach(_write_extxyz, interval=interval)
 
 
 def _initialize_velocities(atoms: Atoms, temperature_K: float) -> None:
-    """Initialize velocities using a Maxwell-Boltzmann distribution."""
-    MaxwellBoltzmannDistribution(atoms, temperature_K=temperature_K)
-    Stationary(atoms)
-    ZeroRotation(atoms)
+    """Initialize velocities using the modern thermalize_momenta API.
+
+    Removes center-of-mass motion and angular momentum by default.
+    Avoids the legacy MaxwellBoltzmannDistribution + Stationary path that
+    raises on 0 K rescale in recent ASE.
+    """
+    thermalize_momenta(atoms, temperature_K=temperature_K)
 
 
 def _select_integrator(
