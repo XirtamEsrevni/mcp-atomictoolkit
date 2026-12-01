@@ -89,6 +89,7 @@ Without the extra, use `calculator_name='auto'`, `'emt'`, `'orb'`, or `'nequix'`
 
 Optional extras:
 - `pip install phonopy` (or `pip install -e '.[phonopy]'`) for phonopy DOS / bands / thermal properties
+- `pip install -e '.[xnn]'` (or `pip install xnns`) for the MolSSI xnn MLIP calculator (MACE, AIMNet2, NequIP, etc. via `XNNCalculator.from_pretrained`)
 - `pip install -e '.[discovery]'` for Matbench Discovery MLIPs (large; blocked on Render)
 
 ### 3) Run locally
