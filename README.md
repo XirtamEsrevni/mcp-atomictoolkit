@@ -153,6 +153,9 @@ Main MCP tools exposed by the server:
 - `submit_neb_job`
 - `submit_phonon_job` / `submit_phonon_bands_job` (ASE finite-displacement)
 - `submit_phonopy_job` / `submit_phonopy_bands_job` (phonopy DOS / bands + thermal; requires phonopy, disabled on Render)
+- `list_xnn_models_workflow` — lists available MolSSI xnn foundation models (requires optional `[xnn]` extra)
+- `describe_calculator_status_workflow` — probes emt / lj / morse / kim / orb / nequix / xnn and reports which are importable on this host
+
 
 **Recipes & analysis**
 - `equation_of_state_workflow`
