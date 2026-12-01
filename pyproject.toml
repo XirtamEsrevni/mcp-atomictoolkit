@@ -41,6 +41,9 @@ full = [
 phonopy = [
     "phonopy>=2.0.0",
 ]
+xnn = [
+    "xnns>=0.1.0",
+]
 dynasor = [
     "dynasor>=2.0.0",
 ]
