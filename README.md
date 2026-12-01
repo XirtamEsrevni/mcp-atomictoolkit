@@ -304,3 +304,9 @@ Every energy/MD result includes `calculator_requested`, `calculator_used`, and `
 ## 📄 License
 
 MIT — see `LICENSE`.
+
+
+## MCP Protocol
+
+This server targets the **2026-07-28** MCP revision via FastMCP 4.x. It supports stateless requests and remains compatible with older handshake-era clients.
+
