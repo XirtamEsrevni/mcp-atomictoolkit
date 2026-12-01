@@ -208,7 +208,7 @@ async def handle_server_card(request: Request) -> JSONResponse:
             "name": "atomictoolkit",
             "displayName": "Atomistic Toolkit MCP",
             "description": "MCP server for atomistic structure generation, defects, surfaces, elasticity, EOS, and molecular dynamics.",
-            "version": "0.1.0",
+            "version": "0.2.1",
             "homepage": base_url,
             "documentationUrl": f"{base_url}/docs",
             "defaultTransport": {"type": "streamable-http", "url": f"{base_url}/"},
