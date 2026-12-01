@@ -142,6 +142,7 @@ README_PATH = Path(__file__).resolve().parents[2] / "README.md"
 TOOL_NAMES = [
     "list_workspace_capabilities_workflow",
     "list_discovery_calculators_workflow",
+    "list_xnn_models_workflow",
     "build_structure_workflow",
     "import_structure_workflow",
     "convert_structure_workflow",

@@ -234,6 +234,30 @@ def _get_calculator_by_key(
 
 
 
+
+def list_xnn_models() -> dict:
+    """Return available xnn foundation models when the optional extra is installed.
+
+    Returns a dict with ``available``, ``models`` (list of strings), and an
+    optional ``error`` message. Never raises; safe to call from a tool.
+    """
+    if _host_blocks_heavy_calculators():
+        return {"available": False, "models": [], "error": "disabled on Render"}
+    try:
+        from xnn.common.models import list_models
+    except ImportError:
+        return {
+            "available": False,
+            "models": [],
+            "error": "xnns not installed (pip install 'mcp-atomictoolkit[xnn]')",
+        }
+    try:
+        models = list(list_models())
+    except Exception as exc:
+        return {"available": False, "models": [], "error": str(exc)}
+    return {"available": True, "models": [str(m) for m in models], "error": None}
+
+
 def get_xnn_calculator(model: str | None = None):
     """ASE calculator from MolSSI xnn (optional [xnn] extra).
 
