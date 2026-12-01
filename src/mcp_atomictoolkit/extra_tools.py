@@ -456,3 +456,10 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         return run_tool("list_registered_calculators", list_registered)
 
     _REGISTERED = True
+
+    @mcp.tool()
+    async def describe_calculator_status_workflow() -> Dict:
+        """Report which calculators are importable on this host (emt, lj, morse, kim, orb, nequix, xnn)."""
+        from mcp_atomictoolkit.calculators import describe_calculator_status
+        return describe_calculator_status()
+
