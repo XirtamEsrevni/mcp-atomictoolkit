@@ -377,6 +377,23 @@ def _host_blocks_heavy_calculators() -> bool:
     )
 
 
+
+def describe_calculator_status() -> dict:
+    """Probe known calculators and return import/availability status.
+
+    Useful for agents to decide which calculator to request. Never raises.
+    """
+    known = ("emt", "lj", "morse", "kim", "orb", "nequix", "xnn")
+    status = {}
+    for key in known:
+        ok, reason = _probe_import(key)
+        status[key] = {"available": ok, "reason": reason}
+    return {
+        "calculators": status,
+        "render_limited": _host_blocks_heavy_calculators(),
+    }
+
+
 def _probe_import(calculator_key: str) -> tuple[bool, str | None]:
     try:
         if calculator_key == "emt":

@@ -143,6 +143,7 @@ TOOL_NAMES = [
     "list_workspace_capabilities_workflow",
     "list_discovery_calculators_workflow",
     "list_xnn_models_workflow",
+    "describe_calculator_status_workflow",
     "build_structure_workflow",
     "import_structure_workflow",
     "convert_structure_workflow",
