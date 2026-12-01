@@ -242,7 +242,7 @@ def list_xnn_models() -> dict:
     optional ``error`` message. Never raises; safe to call from a tool.
     """
     if _host_blocks_heavy_calculators():
-        return {"available": False, "models": [], "error": "disabled on Render"}
+        return {"available": False, "models": [], "error": "disabled on Render (PyTorch + model weights)"}
     try:
         from xnn.common.models import list_models
     except ImportError:
