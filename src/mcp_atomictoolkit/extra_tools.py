@@ -66,7 +66,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             list_discovery_calculators,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def submit_phonopy_bands_job(
         input_filepath: str,
         calculator_name: str = "emt",
@@ -91,7 +91,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def submit_phonopy_job(
         input_filepath: str,
         calculator_name: str = "emt",
@@ -110,7 +110,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def submit_phonon_job(
         input_filepath: str,
         calculator_name: str = "emt",
@@ -133,7 +133,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def submit_phonon_bands_job(
         input_filepath: str,
         calculator_name: str = "emt",
@@ -154,7 +154,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def submit_md_job(
         input_filepath: str,
         input_format: Optional[str] = None,
@@ -185,22 +185,22 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             pressure_GPa=pressure_GPa,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def get_job(job_id: str) -> Dict:
         """Get the status and result of a background job."""
         return run_tool("get_job", get_job, job_id=job_id)
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def list_jobs(limit: int = 20) -> Dict:
         """List recent background jobs."""
         return run_tool("list_jobs", list_jobs, limit=limit)
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def cancel_job(job_id: str) -> Dict:
         """Request cancellation of a background job."""
         return run_tool("cancel_job", cancel_job, job_id=job_id)
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def surface_energy_workflow(
         input_filepath: str,
         miller: List[int],
@@ -217,7 +217,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def submit_neb_job(
         initial_filepath: str,
         final_filepath: str,
@@ -236,7 +236,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def equation_of_state_workflow(
         input_filepath: str,
         calculator_name: str = DEFAULT_CALCULATOR_NAME,
@@ -251,7 +251,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def vacancy_formation_workflow(
         input_filepath: str,
         calculator_name: str = DEFAULT_CALCULATOR_NAME,
@@ -266,7 +266,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def add_adsorbate_workflow(
         input_filepath: str,
         adsorbate: str,
@@ -287,7 +287,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             output_filepath=output_filepath,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def convert_structure_workflow(
         input_filepath: str,
         output_filepath: str,
@@ -304,7 +304,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             output_format=output_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def standardize_cell_workflow(
         input_filepath: str,
         output_filepath: str = "standardized.extxyz",
@@ -319,7 +319,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def fit_lj_and_save(
         input_filepath: str,
         output_filepath: str = "lj_fit.json",
@@ -334,7 +334,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def fit_morse_and_save(
         input_filepath: str,
         output_filepath: str = "morse_fit.json",
@@ -349,7 +349,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def fit_buckingham_and_save(
         input_filepath: str,
         output_filepath: str = "buckingham_fit.json",
@@ -364,7 +364,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def batch_single_point(
         filepaths: List[str],
         calculator_name: str = DEFAULT_CALCULATOR_NAME,
@@ -379,7 +379,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def batch_optimize(
         filepaths: List[str],
         calculator_name: str = DEFAULT_CALCULATOR_NAME,
@@ -398,7 +398,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def coordination_analysis(
         filepath: str,
         cutoff: Optional[float] = None,
@@ -413,7 +413,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             format=format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def structure_rmsd(
         filepath1: str,
         filepath2: str,
@@ -430,7 +430,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             format2=format2,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def export_lammps_data(
         input_filepath: str,
         output_filepath: str,
@@ -445,12 +445,12 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def list_catalog_entries() -> Dict:
         """List registered catalog entries."""
         return run_tool("list_catalog_entries", list_catalog_entries)
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def list_registered_calculators() -> Dict:
         """List calculators registered from files."""
         return run_tool("list_registered_calculators", list_registered)
