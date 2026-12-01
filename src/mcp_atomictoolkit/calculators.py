@@ -228,7 +228,30 @@ def _get_calculator_by_key(
         return get_lj_calculator()
     if calculator_key == "morse":
         return get_morse_calculator()
+    if calculator_key == "xnn":
+        return get_xnn_calculator()
     raise ValueError(f"Unknown calculator type: {calculator_key}")
+
+
+
+def get_xnn_calculator(model: str | None = None):
+    """ASE calculator from MolSSI xnn (optional [xnn] extra).
+
+    Uses XNNCalculator.from_pretrained. Model defaults to MACE-OFF23-small
+    or the XNN_MODEL environment variable. Disabled on Render.
+    """
+    if _host_blocks_heavy_calculators():
+        raise RuntimeError(
+            "xnn is not available on the Render image (PyTorch + model weights)."
+        )
+    try:
+        from xnn.common.deploy import XNNCalculator
+    except ImportError as exc:
+        raise RuntimeError(
+            "xnn is not installed. Install the optional extra: pip install 'mcp-atomictoolkit[xnn]'"
+        ) from exc
+    chosen = model or __import__("os").environ.get("XNN_MODEL", "mace-off23-small")
+    return XNNCalculator.from_pretrained(chosen)
 
 
 def get_lj_calculator():
@@ -354,6 +377,10 @@ def _probe_import(calculator_key: str) -> tuple[bool, str | None]:
             if _host_blocks_heavy_calculators():
                 return False, "Nequix needs JAX; that exceeds the 512 MB Render dyno"
             import nequix  # noqa: F401
+        elif calculator_key == "xnn":
+            if _host_blocks_heavy_calculators():
+                return False, "xnn needs PyTorch; that exceeds the 512 MB Render dyno"
+            import xnn.common.deploy  # noqa: F401
         else:
             return False, f"unknown calculator {calculator_key}"
     except Exception as exc:
