@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Callable, Dict, List, Optional
 
-from fastmcp.server.tasks import TaskConfig
 
 from mcp_atomictoolkit.calculators import DEFAULT_CALCULATOR_NAME
 from mcp_atomictoolkit.discovery_calculators import list_discovery_calculators
@@ -56,7 +55,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
     if _REGISTERED:
         return
 
-    @mcp.tool(task=TaskConfig(mode="optional"))
+    @mcp.tool()
     async def list_discovery_calculators_workflow() -> Dict:
         """List Matbench Discovery calculator registry keys and import status.
 

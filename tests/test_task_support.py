@@ -6,7 +6,7 @@ fastmcp = pytest.importorskip("fastmcp")
 
 from fastmcp import FastMCP
 from fastmcp.server.context import Context
-from fastmcp.server.tasks import TaskConfig
+from mcp_atomictoolkit.task_support import TaskConfig
 from mcp.server.experimental.request_context import Experimental
 from mcp.server.lowlevel.server import request_ctx
 from mcp.shared.context import RequestContext
