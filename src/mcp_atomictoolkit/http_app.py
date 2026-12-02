@@ -140,6 +140,7 @@ _mcp_root_app = _ArtifactBaseUrlContextApp(
 
 README_PATH = Path(__file__).resolve().parents[2] / "README.md"
 TOOL_NAMES = [
+    "list_tools_catalog",
     "list_workspace_capabilities_workflow",
     "list_discovery_calculators_workflow",
     "list_xnn_models_workflow",
@@ -198,7 +199,12 @@ def _public_base_url(request: Request) -> str:
 
 
 async def handle_healthz(request: Request) -> JSONResponse:
-    return JSONResponse({"status": "ok"})
+    return JSONResponse({
+        "status": "ok",
+        "service": "atomictoolkit",
+        "version": "0.2.1",
+        "tool_count": len(TOOL_NAMES),
+    })
 
 
 async def handle_server_card(request: Request) -> JSONResponse:

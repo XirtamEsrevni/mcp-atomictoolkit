@@ -55,6 +55,42 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
     if _REGISTERED:
         return
 
+
+    @mcp.tool()
+    async def list_tools_catalog() -> Dict:
+        """Return the full tool catalog with short descriptions for agent discovery."""
+        from mcp_atomictoolkit.http_app import TOOL_NAMES
+        # Short descriptions keyed by tool name; falls back to the name itself.
+        descriptions = {
+            "list_workspace_capabilities_workflow": "Report available calculators, integrators, and structure operations.",
+            "list_discovery_calculators_workflow": "List Matbench Discovery MLIPs (requires [discovery] extra).",
+            "list_xnn_models_workflow": "List available MolSSI xnn foundation models (requires [xnn] extra).",
+            "describe_calculator_status_workflow": "Probe emt/lj/morse/kim/orb/nequix/xnn and report which are importable.",
+            "build_structure_workflow": "Build common crystals, molecules, or surfaces from ASE.",
+            "optimize_structure_workflow": "Relax a structure with the selected calculator.",
+            "single_point_workflow": "Compute energy and forces for a fixed structure.",
+            "estimate_elastic_workflow": "Estimate bulk modulus from isotropic strains.",
+            "equation_of_state_workflow": "Fit an equation of state and report volume/energy.",
+            "vacancy_formation_workflow": "Compute vacancy formation energy.",
+            "surface_energy_workflow": "Compute surface energy for a slab.",
+            "submit_md_job": "Submit a molecular dynamics job (poll with get_job).",
+            "submit_phonopy_job": "Submit a phonopy DOS job (requires phonopy).",
+            "submit_phonopy_bands_job": "Submit a phonopy band structure + thermal properties job.",
+            "submit_neb_job": "Submit a nudged elastic band job.",
+            "get_job": "Poll a background job by id.",
+            "list_jobs": "List recent background jobs.",
+            "cancel_job": "Cancel a running background job.",
+            "list_catalog_entries": "List saved potential or structure catalog entries.",
+            "list_registered_calculators": "List calculators registered in the local registry.",
+        }
+        return {
+            "tools": [
+                {"name": name, "description": descriptions.get(name, name)}
+                for name in TOOL_NAMES
+            ],
+            "count": len(TOOL_NAMES),
+        }
+
     @mcp.tool()
     async def list_discovery_calculators_workflow() -> Dict:
         """List Matbench Discovery calculator registry keys and import status.
