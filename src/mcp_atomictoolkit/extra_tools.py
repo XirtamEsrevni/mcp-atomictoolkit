@@ -110,7 +110,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         return list_xnn_models()
 
     @mcp.tool()
-    async def submit_phonopy_bands_job(
+    def submit_phonopy_bands_job(
         input_filepath: str,
         calculator_name: str = "emt",
         supercell: Optional[List[int]] = None,
@@ -135,7 +135,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         )
 
     @mcp.tool()
-    async def submit_phonopy_job(
+    def submit_phonopy_job(
         input_filepath: str,
         calculator_name: str = "emt",
         supercell: Optional[List[int]] = None,
@@ -154,7 +154,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         )
 
     @mcp.tool()
-    async def submit_phonon_job(
+    def submit_phonon_job(
         input_filepath: str,
         calculator_name: str = "emt",
         supercell: Optional[List[int]] = None,
@@ -177,7 +177,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         )
 
     @mcp.tool()
-    async def submit_phonon_bands_job(
+    def submit_phonon_bands_job(
         input_filepath: str,
         calculator_name: str = "emt",
         supercell: Optional[List[int]] = None,
@@ -198,7 +198,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         )
 
     @mcp.tool()
-    async def submit_md_job(
+    def submit_md_job(
         input_filepath: str,
         input_format: Optional[str] = None,
         output_trajectory_filepath: str = "md.extxyz",
@@ -229,17 +229,17 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         )
 
     @mcp.tool()
-    async def get_job(job_id: str) -> Dict:
+    def get_job(job_id: str) -> Dict:
         """Get the status and result of a background job."""
         return run_tool("get_job", get_job, job_id=job_id)
 
-    @mcp.tool()
-    async def list_jobs(limit: int = 20) -> Dict:
+    @mcp.tool(output_schema=None)
+    def list_jobs(limit: int = 20) -> Dict:
         """List recent background jobs."""
         return run_tool("list_jobs", list_jobs, limit=limit)
 
     @mcp.tool()
-    async def cancel_job(job_id: str) -> Dict:
+    def cancel_job(job_id: str) -> Dict:
         """Request cancellation of a background job."""
         return run_tool("cancel_job", cancel_job, job_id=job_id)
 
@@ -261,7 +261,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         )
 
     @mcp.tool()
-    async def submit_neb_job(
+    def submit_neb_job(
         initial_filepath: str,
         final_filepath: str,
         calculator_name: str = "emt",
