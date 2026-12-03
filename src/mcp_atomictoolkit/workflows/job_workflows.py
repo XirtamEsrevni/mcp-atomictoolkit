@@ -58,77 +58,111 @@ def submit_md_job(
 
     100 ps at 1 fs is 100000 steps. Poll get_job(job_id) from any later call.
     """
-    if duration_ps is not None:
-        requested_steps = steps_for_duration(duration_ps, timestep_fs)
-    elif steps is not None:
-        requested_steps = int(steps)
-    else:
-        requested_steps = 100
-    if requested_steps < 1:
-        raise ValueError("steps must be at least 1")
+    try:
+        if duration_ps is not None:
+            requested_steps = steps_for_duration(duration_ps, timestep_fs)
+        elif steps is not None:
+            requested_steps = int(steps)
+        else:
+            requested_steps = 100
+        if requested_steps < 1:
+            raise ValueError("steps must be at least 1")
 
-    cap = _render_step_cap()
-    applied_steps = requested_steps
-    clamped = False
-    if cap is not None and requested_steps > cap:
-        applied_steps = cap
-        clamped = True
+        cap = _render_step_cap()
+        applied_steps = requested_steps
+        clamped = False
+        if cap is not None and requested_steps > cap:
+            applied_steps = cap
+            clamped = True
 
-    job_id = uuid4().hex[:12]
-    outputs = _job_outputs(job_id, output_trajectory_filepath)
-    params = {
-        "input_filepath": input_filepath,
-        "calculator_name": calculator_name,
-        "integrator": integrator,
-        "timestep_fs": timestep_fs,
-        "temperature_K": temperature_K,
-        "requested_steps": requested_steps,
-        "steps": applied_steps,
-        "duration_ps": duration_ps,
-        "clamped_for_host": clamped,
-        "simulated_time_ps": applied_steps * timestep_fs / 1000.0,
-        "outputs": outputs,
-    }
+        job_id = uuid4().hex[:12]
+        outputs = _job_outputs(job_id, output_trajectory_filepath)
+        params = {
+            "input_filepath": input_filepath,
+            "calculator_name": calculator_name,
+            "integrator": integrator,
+            "timestep_fs": timestep_fs,
+            "temperature_K": temperature_K,
+            "requested_steps": requested_steps,
+            "steps": applied_steps,
+            "duration_ps": duration_ps,
+            "clamped_for_host": clamped,
+            "simulated_time_ps": applied_steps * timestep_fs / 1000.0,
+            "outputs": outputs,
+        }
 
-    def _runner(bound_job_id, progress, should_stop):
-        paths = _job_outputs(bound_job_id, output_trajectory_filepath)
-        return run_md(
-            input_filepath=input_filepath,
-            input_format=input_format,
-            output_trajectory_filepath=paths["trajectory"],
-            log_filepath=paths["log"],
-            summary_filepath=paths["summary"],
-            calculator_name=calculator_name,
-            integrator=integrator,
-            timestep_fs=timestep_fs,
-            temperature_K=temperature_K,
-            steps=applied_steps,
-            trajectory_interval=max(1, trajectory_interval),
-            pressure_GPa=pressure_GPa,
-            progress_callback=lambda done, total: progress(
-                {"completed": done, "total": total, "message": f"{done}/{total} steps"}
-            ),
-            should_stop=should_stop,
-        )
+        def _runner(bound_job_id, progress, should_stop):
+            paths = _job_outputs(bound_job_id, output_trajectory_filepath)
+            return run_md(
+                input_filepath=input_filepath,
+                input_format=input_format,
+                output_trajectory_filepath=paths["trajectory"],
+                log_filepath=paths["log"],
+                summary_filepath=paths["summary"],
+                calculator_name=calculator_name,
+                integrator=integrator,
+                timestep_fs=timestep_fs,
+                temperature_K=temperature_K,
+                steps=applied_steps,
+                trajectory_interval=max(1, trajectory_interval),
+                pressure_GPa=pressure_GPa,
+                progress_callback=lambda done, total: progress(
+                    {"completed": done, "total": total, "message": f"{done}/{total} steps"}
+                ),
+                should_stop=should_stop,
+            )
 
-    record = STORE.submit("md", _runner, params=params, job_id=job_id)
-    record["next_action"] = f"Call get_job with job_id={record['job_id']} until status is completed, failed, or cancelled."
-    return record
+        record = STORE.submit("md", _runner, params=params, job_id=job_id)
+        record["next_action"] = f"Call get_job with job_id={record['job_id']} until status is completed, failed, or cancelled."
+        return record
+    except Exception as exc:
+        return {
+            "status": "error",
+            "error": {"type": exc.__class__.__name__, "message": str(exc)},
+            "next_action": "Check input file exists and try again, or use a lighter calculator.",
+        }
 
 
 def get_job(job_id: str) -> Dict:
     try:
         return STORE.get(job_id)
-    except KeyError as exc:
-        raise ValueError(f"Unknown job_id {job_id}. Jobs live on this server process only.") from exc
+    except KeyError:
+        return {
+            "status": "error",
+            "error": {"type": "KeyError", "message": f"Unknown job_id {job_id}. Jobs live on this server process only."},
+            "job_id": job_id,
+        }
+    except Exception as exc:
+        return {
+            "status": "error",
+            "error": {"type": exc.__class__.__name__, "message": str(exc)},
+            "job_id": job_id,
+        }
 
 
 def list_jobs(limit: int = 20) -> Dict:
-    return {"jobs": STORE.list_jobs(limit=limit)}
+    try:
+        return {"jobs": STORE.list_jobs(limit=limit), "status": "ok"}
+    except Exception as exc:
+        return {
+            "status": "error",
+            "jobs": [],
+            "error": {"type": exc.__class__.__name__, "message": str(exc)},
+        }
 
 
 def cancel_job(job_id: str) -> Dict:
     try:
         return STORE.request_cancel(job_id)
-    except KeyError as exc:
-        raise ValueError(f"Unknown job_id {job_id}") from exc
+    except KeyError:
+        return {
+            "status": "error",
+            "error": {"type": "KeyError", "message": f"Unknown job_id {job_id}"},
+            "job_id": job_id,
+        }
+    except Exception as exc:
+        return {
+            "status": "error",
+            "error": {"type": exc.__class__.__name__, "message": str(exc)},
+            "job_id": job_id,
+        }
