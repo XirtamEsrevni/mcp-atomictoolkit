@@ -7,24 +7,36 @@ so MCP Apps-capable hosts render a live, manipulable 3D view.
 
 from __future__ import annotations
 
-from fastmcp import FastMCP
-from fastmcp.apps import AppConfig, ResourceCSP
+from typing import Any, Optional
+
+try:
+    from fastmcp import FastMCP
+    from fastmcp.apps import AppConfig, ResourceCSP
+    _APPS_OK = True
+except Exception:  # pragma: no cover
+    FastMCP = None  # type: ignore
+    AppConfig = None  # type: ignore
+    ResourceCSP = None  # type: ignore
+    _APPS_OK = False
 
 STRUCTURE_VIEW_URI = "ui://atomictoolkit/structure-viewer.html"
 
 # CSP allowing the CDNs we load
-VIEW_CSP = ResourceCSP(
-    resource_domains=[
-        "https://cdn.jsdelivr.net",
-        "https://unpkg.com",
-        "https://3Dmol.org",
-    ],
-    connect_domains=[
-        "https://cdn.jsdelivr.net",
-        "https://unpkg.com",
-        "https://3Dmol.org",
-    ],
-)
+if _APPS_OK:
+    VIEW_CSP = ResourceCSP(
+        resource_domains=[
+            "https://cdn.jsdelivr.net",
+            "https://unpkg.com",
+            "https://3Dmol.org",
+        ],
+        connect_domains=[
+            "https://cdn.jsdelivr.net",
+            "https://unpkg.com",
+            "https://3Dmol.org",
+        ],
+    )
+else:
+    VIEW_CSP = None
 
 STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
 <html lang="en">
@@ -64,43 +76,19 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       flex-shrink: 0;
-      gap: 1rem;
     }
     header h1 {
       margin: 0;
       font-size: 0.95rem;
       font-weight: 600;
       letter-spacing: 0.01em;
-      white-space: nowrap;
     }
     header h1 span.copper { color: var(--copper); }
     .meta {
       font-size: 0.75rem;
       color: var(--muted);
       text-align: right;
-      flex: 1;
-      min-width: 0;
     }
-    .actions {
-      display: flex;
-      gap: 0.5rem;
-      flex-shrink: 0;
-    }
-    .btn {
-      background: transparent;
-      border: 1px solid var(--copper);
-      color: var(--copper);
-      padding: 0.35rem 0.75rem;
-      border-radius: 4px;
-      font-size: 0.75rem;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-    }
-    .btn:hover { background: rgba(196, 137, 106, 0.1); }
-    .btn:disabled, .btn[hidden] { opacity: 0.4; pointer-events: none; }
     #viewer-container {
       flex: 1;
       position: relative;
@@ -115,7 +103,6 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
       color: var(--muted);
       font-size: 0.9rem;
       pointer-events: none;
-      z-index: 10;
     }
     mv-structure, mv-trajectory, #d3mol-viewer {
       width: 100%;
@@ -127,6 +114,13 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
       padding: 1rem;
       white-space: pre-wrap;
     }
+    a.download {
+      color: var(--copper);
+      text-decoration: none;
+      font-size: 0.75rem;
+      margin-left: 0.75rem;
+    }
+    a.download:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -134,9 +128,6 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
     <header>
       <h1><span class="copper">⚛</span> Atomic Toolkit</h1>
       <div class="meta" id="meta">Waiting for structure…</div>
-      <div class="actions">
-        <a class="btn" id="download-btn" hidden target="_blank" rel="noopener">Download</a>
-      </div>
     </header>
     <div id="viewer-container">
       <div id="status">Loading viewer…</div>
@@ -150,7 +141,6 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
     const container = document.getElementById("viewer-container");
     const statusEl = document.getElementById("status");
     const metaEl = document.getElementById("meta");
-    const downloadBtn = document.getElementById("download-btn");
 
     function setStatus(msg, isError = false) {
       statusEl.textContent = msg;
@@ -222,7 +212,6 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
         const textItem = content?.find(c => c.type === "text");
         if (!textItem?.text) {
           setStatus("No result data", true);
-          downloadBtn.hidden = true;
           return;
         }
 
@@ -231,7 +220,6 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
           result = JSON.parse(textItem.text);
         } catch {
           setStatus("Could not parse tool result", true);
-          downloadBtn.hidden = true;
           return;
         }
 
@@ -254,16 +242,11 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
         const target = trajArt || structureArt;
         if (!target?.download_url) {
           setStatus("No structure or trajectory artifact found", true);
-          downloadBtn.hidden = true;
           return;
         }
 
         const url = target.download_url;
         const traj = isTrajectory(url, target);
-
-        downloadBtn.href = url;
-        downloadBtn.hidden = false;
-        downloadBtn.textContent = traj ? "Download trajectory" : "Download structure";
 
         setStatus(traj ? "Loading trajectory…" : "Loading structure…");
 
@@ -279,7 +262,6 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
         }
       } catch (err) {
         setStatus("Error: " + (err.message || err), true);
-        downloadBtn.hidden = true;
       }
     };
 
@@ -290,8 +272,10 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
 </html>'''
 
 
-def register_ui_apps(mcp: FastMCP) -> None:
+def register_ui_apps(mcp: Any) -> None:
     """Register the structure viewer UI resource on the given FastMCP server."""
+    if not _APPS_OK or mcp is None:
+        return
 
     @mcp.resource(
         STRUCTURE_VIEW_URI,
@@ -302,7 +286,8 @@ def register_ui_apps(mcp: FastMCP) -> None:
         return STRUCTURE_VIEW_HTML
 
 
-# Convenience decorator helpers for tools that should show the viewer
-def structure_app():
-    """AppConfig that points tools at the structure viewer."""
+def structure_app() -> Optional[Any]:
+    """AppConfig that points tools at the structure viewer, or None if unavailable."""
+    if not _APPS_OK:
+        return None
     return AppConfig(resource_uri=STRUCTURE_VIEW_URI)
