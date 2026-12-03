@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Callable, Dict, List, Optional
 
 
@@ -60,7 +61,6 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
     async def list_tools_catalog() -> Dict:
         """Return the full tool catalog with short descriptions for agent discovery."""
         from mcp_atomictoolkit.http_app import TOOL_NAMES
-        # Short descriptions keyed by tool name; falls back to the name itself.
         descriptions = {
             "list_workspace_capabilities_workflow": "Report available calculators, integrators, and structure operations.",
             "list_discovery_calculators_workflow": "List Matbench Discovery MLIPs (requires [discovery] extra).",
@@ -109,8 +109,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         from mcp_atomictoolkit.calculators import list_xnn_models
         return list_xnn_models()
 
-    @mcp.tool()
-    def submit_phonopy_bands_job(
+    @mcp.tool(output_schema=None)
+    async def submit_phonopy_bands_job(
         input_filepath: str,
         calculator_name: str = "emt",
         supercell: Optional[List[int]] = None,
@@ -123,7 +123,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         Requires phonopy. Disabled on Render. Returns job_id; poll get_job.
         Produces band CSV+PNG and thermal properties CSV.
         """
-        return run_tool(
+        return await asyncio.to_thread(
+            run_tool,
             "submit_phonopy_bands_job",
             submit_phonopy_bands_job,
             input_filepath=input_filepath,
@@ -134,8 +135,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool()
-    def submit_phonopy_job(
+    @mcp.tool(output_schema=None)
+    async def submit_phonopy_job(
         input_filepath: str,
         calculator_name: str = "emt",
         supercell: Optional[List[int]] = None,
@@ -143,7 +144,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         input_format: Optional[str] = None,
     ) -> Dict:
         """Submit a phonopy phonon DOS job. Poll get_job. Disabled on Render."""
-        return run_tool(
+        return await asyncio.to_thread(
+            run_tool,
             "submit_phonopy_job",
             submit_phonopy_job,
             input_filepath=input_filepath,
@@ -153,8 +155,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool()
-    def submit_phonon_job(
+    @mcp.tool(output_schema=None)
+    async def submit_phonon_job(
         input_filepath: str,
         calculator_name: str = "emt",
         supercell: Optional[List[int]] = None,
@@ -164,7 +166,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         input_format: Optional[str] = None,
     ) -> Dict:
         """Submit an ASE finite-displacement phonon DOS job. Poll get_job."""
-        return run_tool(
+        return await asyncio.to_thread(
+            run_tool,
             "submit_phonon_job",
             submit_phonon_job,
             input_filepath=input_filepath,
@@ -176,8 +179,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool()
-    def submit_phonon_bands_job(
+    @mcp.tool(output_schema=None)
+    async def submit_phonon_bands_job(
         input_filepath: str,
         calculator_name: str = "emt",
         supercell: Optional[List[int]] = None,
@@ -186,7 +189,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         input_format: Optional[str] = None,
     ) -> Dict:
         """Submit an ASE finite-displacement phonon band structure job. Poll get_job."""
-        return run_tool(
+        return await asyncio.to_thread(
+            run_tool,
             "submit_phonon_bands_job",
             submit_phonon_bands_job,
             input_filepath=input_filepath,
@@ -197,8 +201,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool()
-    def submit_md_job(
+    @mcp.tool(output_schema=None)
+    async def submit_md_job(
         input_filepath: str,
         input_format: Optional[str] = None,
         output_trajectory_filepath: str = "md.extxyz",
@@ -212,7 +216,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         pressure_GPa: float = 0.0,
     ) -> Dict:
         """Start a background MD job and return job_id. Poll get_job."""
-        return run_tool(
+        return await asyncio.to_thread(
+            run_tool,
             "submit_md_job",
             submit_md_job,
             input_filepath=input_filepath,
@@ -228,20 +233,20 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             pressure_GPa=pressure_GPa,
         )
 
-    @mcp.tool()
-    def get_job(job_id: str) -> Dict:
+    @mcp.tool(output_schema=None)
+    async def get_job(job_id: str) -> Dict:
         """Get the status and result of a background job."""
-        return run_tool("get_job", get_job, job_id=job_id)
+        return await asyncio.to_thread(run_tool, "get_job", get_job, job_id=job_id)
 
     @mcp.tool(output_schema=None)
-    def list_jobs(limit: int = 20) -> Dict:
+    async def list_jobs(limit: int = 20) -> Dict:
         """List recent background jobs."""
-        return run_tool("list_jobs", list_jobs, limit=limit)
+        return await asyncio.to_thread(run_tool, "list_jobs", list_jobs, limit=limit)
 
-    @mcp.tool()
-    def cancel_job(job_id: str) -> Dict:
+    @mcp.tool(output_schema=None)
+    async def cancel_job(job_id: str) -> Dict:
         """Request cancellation of a background job."""
-        return run_tool("cancel_job", cancel_job, job_id=job_id)
+        return await asyncio.to_thread(run_tool, "cancel_job", cancel_job, job_id=job_id)
 
     @mcp.tool()
     async def surface_energy_workflow(
@@ -260,8 +265,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
-    @mcp.tool()
-    def submit_neb_job(
+    @mcp.tool(output_schema=None)
+    async def submit_neb_job(
         initial_filepath: str,
         final_filepath: str,
         calculator_name: str = "emt",
@@ -269,7 +274,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         input_format: Optional[str] = None,
     ) -> Dict:
         """Submit a NEB job. Poll get_job."""
-        return run_tool(
+        return await asyncio.to_thread(
+            run_tool,
             "submit_neb_job",
             submit_neb_job,
             initial_filepath=initial_filepath,
