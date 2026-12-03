@@ -19,6 +19,7 @@ from fastmcp import FastMCP
 
 from mcp_atomictoolkit.artifact_store import with_downloadable_artifacts
 from mcp_atomictoolkit.calculators import DEFAULT_CALCULATOR_NAME
+from mcp_atomictoolkit.ui_apps import register_ui_apps, structure_app
 from mcp_atomictoolkit.workflows.core import (
     analyze_structure_workflow as analyze_structure_workflow_impl,
     analyze_trajectory_workflow as analyze_trajectory_workflow_impl,
@@ -40,6 +41,7 @@ mcp = FastMCP(
     "atomictoolkit",
     tasks=False,
 )
+register_ui_apps(mcp)
 
 logger = logging.getLogger("mcp_atomictoolkit.tools")
 
@@ -205,7 +207,7 @@ async def list_workspace_capabilities_workflow() -> Dict:
     )
 
 
-@mcp.tool()
+@mcp.tool(app=structure_app())
 async def build_structure_workflow(
     formula: str,
     structure_type: str = "bulk",
@@ -250,7 +252,7 @@ async def build_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(app=structure_app())
 async def import_structure_workflow(
     contents: str,
     input_format: str = "xyz",
@@ -268,7 +270,7 @@ async def import_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(app=structure_app())
 async def manipulate_structure_workflow(
     input_filepath: str,
     operation: str,
@@ -290,7 +292,7 @@ async def manipulate_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(app=structure_app())
 async def analyze_structure_workflow(
     filepath: str,
     format: Optional[str] = None,
@@ -316,7 +318,7 @@ async def analyze_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(app=structure_app())
 async def write_structure_workflow(
     positions: List[List[float]],
     symbols: List[str],
@@ -336,7 +338,7 @@ async def write_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(app=structure_app())
 async def optimize_structure_workflow(
     input_filepath: str,
     input_format: Optional[str] = None,
@@ -400,7 +402,7 @@ async def estimate_elastic_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(app=structure_app())
 async def run_md_workflow(
     input_filepath: str,
     input_format: Optional[str] = None,
@@ -444,7 +446,7 @@ async def run_md_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(app=structure_app())
 async def relax_and_md_workflow(
     input_filepath: str,
     input_format: Optional[str] = None,
@@ -484,7 +486,7 @@ async def relax_and_md_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(app=structure_app())
 async def analyze_trajectory_workflow(
     filepath: str,
     format: Optional[str] = None,
