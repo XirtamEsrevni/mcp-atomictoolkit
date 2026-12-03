@@ -19,7 +19,6 @@ from fastmcp import FastMCP
 
 from mcp_atomictoolkit.artifact_store import with_downloadable_artifacts
 from mcp_atomictoolkit.calculators import DEFAULT_CALCULATOR_NAME
-from mcp_atomictoolkit.ui_apps import register_ui_apps, structure_app
 from mcp_atomictoolkit.workflows.core import (
     analyze_structure_workflow as analyze_structure_workflow_impl,
     analyze_trajectory_workflow as analyze_trajectory_workflow_impl,
@@ -36,12 +35,21 @@ from mcp_atomictoolkit.workflows.core import (
     write_structure_workflow as write_structure_workflow_impl,
 )
 
+# MCP Apps viewer is optional — do not fail server startup if fastmcp.apps is unavailable
+try:
+    from mcp_atomictoolkit.ui_apps import register_ui_apps, structure_app
+    _UI_APPS_AVAILABLE = True
+except Exception:
+    _UI_APPS_AVAILABLE = False
+    def structure_app():  # type: ignore[misc]
+        return None
 
 mcp = FastMCP(
     "atomictoolkit",
     tasks=False,
 )
-register_ui_apps(mcp)
+if _UI_APPS_AVAILABLE:
+    register_ui_apps(mcp)
 
 logger = logging.getLogger("mcp_atomictoolkit.tools")
 
@@ -198,6 +206,11 @@ def _run_tool(tool_name: str, impl: Callable[..., Dict], **kwargs: Any) -> Dict:
     return with_downloadable_artifacts(result)
 
 
+# Helper so tools can optionally attach the viewer
+def _app_kw() -> Dict[str, Any]:
+    return {"app": structure_app()} if _UI_APPS_AVAILABLE else {}
+
+
 @mcp.tool()
 async def list_workspace_capabilities_workflow() -> Dict:
     """List calculators, integrators, structure types, and edit operations."""
@@ -207,7 +220,7 @@ async def list_workspace_capabilities_workflow() -> Dict:
     )
 
 
-@mcp.tool(app=structure_app())
+@mcp.tool(**_app_kw())
 async def build_structure_workflow(
     formula: str,
     structure_type: str = "bulk",
@@ -252,7 +265,7 @@ async def build_structure_workflow(
     )
 
 
-@mcp.tool(app=structure_app())
+@mcp.tool(**_app_kw())
 async def import_structure_workflow(
     contents: str,
     input_format: str = "xyz",
@@ -270,7 +283,7 @@ async def import_structure_workflow(
     )
 
 
-@mcp.tool(app=structure_app())
+@mcp.tool(**_app_kw())
 async def manipulate_structure_workflow(
     input_filepath: str,
     operation: str,
@@ -292,7 +305,7 @@ async def manipulate_structure_workflow(
     )
 
 
-@mcp.tool(app=structure_app())
+@mcp.tool(**_app_kw())
 async def analyze_structure_workflow(
     filepath: str,
     format: Optional[str] = None,
@@ -318,7 +331,7 @@ async def analyze_structure_workflow(
     )
 
 
-@mcp.tool(app=structure_app())
+@mcp.tool(**_app_kw())
 async def write_structure_workflow(
     positions: List[List[float]],
     symbols: List[str],
@@ -338,7 +351,7 @@ async def write_structure_workflow(
     )
 
 
-@mcp.tool(app=structure_app())
+@mcp.tool(**_app_kw())
 async def optimize_structure_workflow(
     input_filepath: str,
     input_format: Optional[str] = None,
@@ -402,7 +415,7 @@ async def estimate_elastic_workflow(
     )
 
 
-@mcp.tool(app=structure_app())
+@mcp.tool(**_app_kw())
 async def run_md_workflow(
     input_filepath: str,
     input_format: Optional[str] = None,
@@ -446,7 +459,7 @@ async def run_md_workflow(
     )
 
 
-@mcp.tool(app=structure_app())
+@mcp.tool(**_app_kw())
 async def relax_and_md_workflow(
     input_filepath: str,
     input_format: Optional[str] = None,
@@ -486,7 +499,7 @@ async def relax_and_md_workflow(
     )
 
 
-@mcp.tool(app=structure_app())
+@mcp.tool(**_app_kw())
 async def analyze_trajectory_workflow(
     filepath: str,
     format: Optional[str] = None,
@@ -532,109 +545,3 @@ async def autocorrelation_workflow(
         max_lag=max_lag,
         plot_formats=plot_formats,
     )
-
-
-@mcp.tool()
-async def build_structure(
-    formula: str,
-    structure_type: str = "bulk",
-    crystal_system: str = "fcc",
-    lattice_constant: float = 4.0,
-    pbc: List[bool] = None,
-    cell: Optional[List[List[float]]] = None,
-    cell_size: Optional[List[float]] = None,
-    output_filepath: str = "structure.extxyz",
-    output_format: Optional[str] = None,
-    builder_kwargs: Optional[Dict] = None,
-) -> Dict:
-    """Deprecated: use build_structure_workflow instead."""
-    return _run_tool(
-        "build_structure",
-        build_structure_workflow_impl,
-        formula=formula,
-        structure_type=structure_type,
-        crystal_system=crystal_system,
-        lattice_constant=lattice_constant,
-        pbc=pbc or [True, True, True],
-        cell=cell,
-        cell_size=cell_size,
-        output_filepath=output_filepath,
-        output_format=output_format,
-        builder_kwargs=builder_kwargs,
-    )
-
-
-@mcp.tool()
-async def read_structure_file(
-    filepath: str,
-    format: Optional[str] = None,
-) -> Dict:
-    """Read a structure file and return positions, symbols, and cell."""
-    from mcp_atomictoolkit.io_handlers import read_structure
-    return _run_tool(
-        "read_structure_file",
-        read_structure,
-        filepath=filepath,
-        format=format,
-    )
-
-
-@mcp.tool()
-async def write_structure_file(
-    positions: List[List[float]],
-    symbols: List[str],
-    cell: List[List[float]],
-    filepath: str,
-    format: Optional[str] = None,
-) -> Dict:
-    """Write structure to file."""
-    return _run_tool(
-        "write_structure_file",
-        write_structure_workflow_impl,
-        positions=positions,
-        symbols=symbols,
-        cell=cell,
-        filepath=filepath,
-        format=format,
-    )
-
-
-@mcp.tool()
-async def optimize_with_mlip(
-    input_filepath: str,
-    input_format: Optional[str] = None,
-    output_filepath: str = "optimized.extxyz",
-    calculator_name: str = DEFAULT_CALCULATOR_NAME,
-    max_steps: int = 50,
-    fmax: float = 0.1,
-) -> Dict:
-    """Optimize structure with an ML interatomic potential."""
-    return _run_tool(
-        "optimize_with_mlip",
-        optimize_structure_workflow_impl,
-        input_filepath=input_filepath,
-        input_format=input_format,
-        output_filepath=output_filepath,
-        calculator_name=calculator_name,
-        max_steps=max_steps,
-        fmax=fmax,
-    )
-
-
-@mcp.tool()
-async def create_download_artifact(
-    filepath: str,
-    filename: Optional[str] = None,
-) -> Dict:
-    """Register a file as a downloadable artifact and return its URL."""
-    from mcp_atomictoolkit.artifact_store import create_artifact
-    return _run_tool(
-        "create_download_artifact",
-        create_artifact,
-        filepath=filepath,
-        filename=filename,
-    )
-
-
-if __name__ == "__main__":
-    mcp.run()
