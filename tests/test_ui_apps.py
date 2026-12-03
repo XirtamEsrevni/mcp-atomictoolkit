@@ -1,9 +1,12 @@
 """Tests for the MCP Apps structure/trajectory viewer."""
 
+import pytest
+
 from mcp_atomictoolkit.ui_apps import (
     STRUCTURE_VIEW_HTML,
     STRUCTURE_VIEW_URI,
     structure_app,
+    _APPS_OK,
 )
 
 
@@ -21,6 +24,8 @@ def test_structure_view_html_contains_expected_pieces():
     assert "matterviz" in html
 
 
+@pytest.mark.skipif(not _APPS_OK, reason="fastmcp.apps not available")
 def test_structure_app_config():
     cfg = structure_app()
+    assert cfg is not None
     assert cfg.resource_uri == STRUCTURE_VIEW_URI
