@@ -206,7 +206,6 @@ def _run_tool(tool_name: str, impl: Callable[..., Dict], **kwargs: Any) -> Dict:
     return with_downloadable_artifacts(result)
 
 
-# Helper so tools can optionally attach the viewer
 def _app_kw() -> Dict[str, Any]:
     return {"app": structure_app()} if _UI_APPS_AVAILABLE else {}
 
@@ -233,22 +232,7 @@ async def build_structure_workflow(
     output_format: Optional[str] = None,
     builder_kwargs: Optional[Dict] = None,
 ) -> Dict:
-    """Build an atomic structure and return metadata.
-
-    Args:
-        formula: Chemical formula (e.g. 'Fe', 'TiO2')
-        structure_type: Type of structure
-            ('bulk', 'surface', 'molecule', 'supercell', 'amorphous', 'liquid',
-            'bicrystal', 'polycrystal')
-        crystal_system: Crystal system for bulk ('fcc', 'bcc', 'sc', etc.)
-        lattice_constant: Lattice constant in Angstroms
-        pbc: Periodic boundary condition flags
-        cell: Explicit 3x3 cell matrix
-        cell_size: Cell lengths (a, b, c) if cell not provided
-        output_filepath: Output file path for the built structure
-        output_format: Output file format (optional)
-        builder_kwargs: Extra builder-specific parameters
-    """
+    """Build an atomic structure and return metadata."""
     return _run_tool(
         "build_structure_workflow",
         build_structure_workflow_impl,
@@ -545,3 +529,109 @@ async def autocorrelation_workflow(
         max_lag=max_lag,
         plot_formats=plot_formats,
     )
+
+
+@mcp.tool()
+async def build_structure(
+    formula: str,
+    structure_type: str = "bulk",
+    crystal_system: str = "fcc",
+    lattice_constant: float = 4.0,
+    pbc: List[bool] = None,
+    cell: Optional[List[List[float]]] = None,
+    cell_size: Optional[List[float]] = None,
+    output_filepath: str = "structure.extxyz",
+    output_format: Optional[str] = None,
+    builder_kwargs: Optional[Dict] = None,
+) -> Dict:
+    """Deprecated: use build_structure_workflow instead."""
+    return _run_tool(
+        "build_structure",
+        build_structure_workflow_impl,
+        formula=formula,
+        structure_type=structure_type,
+        crystal_system=crystal_system,
+        lattice_constant=lattice_constant,
+        pbc=pbc or [True, True, True],
+        cell=cell,
+        cell_size=cell_size,
+        output_filepath=output_filepath,
+        output_format=output_format,
+        builder_kwargs=builder_kwargs,
+    )
+
+
+@mcp.tool()
+async def read_structure_file(
+    filepath: str,
+    format: Optional[str] = None,
+) -> Dict:
+    """Read a structure file and return positions, symbols, and cell."""
+    from mcp_atomictoolkit.io_handlers import read_structure
+    return _run_tool(
+        "read_structure_file",
+        read_structure,
+        filepath=filepath,
+        format=format,
+    )
+
+
+@mcp.tool()
+async def write_structure_file(
+    positions: List[List[float]],
+    symbols: List[str],
+    cell: List[List[float]],
+    filepath: str,
+    format: Optional[str] = None,
+) -> Dict:
+    """Write structure to file."""
+    return _run_tool(
+        "write_structure_file",
+        write_structure_workflow_impl,
+        positions=positions,
+        symbols=symbols,
+        cell=cell,
+        filepath=filepath,
+        format=format,
+    )
+
+
+@mcp.tool()
+async def optimize_with_mlip(
+    input_filepath: str,
+    input_format: Optional[str] = None,
+    output_filepath: str = "optimized.extxyz",
+    calculator_name: str = DEFAULT_CALCULATOR_NAME,
+    max_steps: int = 50,
+    fmax: float = 0.1,
+) -> Dict:
+    """Optimize structure with an ML interatomic potential."""
+    return _run_tool(
+        "optimize_with_mlip",
+        optimize_structure_workflow_impl,
+        input_filepath=input_filepath,
+        input_format=input_format,
+        output_filepath=output_filepath,
+        calculator_name=calculator_name,
+        max_steps=max_steps,
+        fmax=fmax,
+    )
+
+
+@mcp.tool()
+async def create_download_artifact(
+    filepath: str,
+    filename: Optional[str] = None,
+) -> Dict:
+    """Register a file as a downloadable artifact and return its URL."""
+    from mcp_atomictoolkit.artifact_store import create_artifact
+    return _run_tool(
+        "create_download_artifact",
+        create_artifact,
+        filepath=filepath,
+        filename=filename,
+    )
+
+
+if __name__ == "__main__":
+    mcp.run()
