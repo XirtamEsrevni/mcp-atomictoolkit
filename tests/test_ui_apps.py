@@ -1,5 +1,7 @@
 """Tests for the MCP Apps structure/trajectory viewer."""
 
+import asyncio
+
 from mcp_atomictoolkit.ui_apps import (
     STRUCTURE_VIEW_HTML,
     STRUCTURE_VIEW_URI,
@@ -28,10 +30,12 @@ def test_structure_app_config():
 
 
 def test_register_ui_apps_does_not_raise():
-    # Smoke test: registration should succeed with a real FastMCP instance
+    """Smoke test that registration succeeds and the resource is present."""
     from fastmcp import FastMCP
 
     mcp = FastMCP("test-ui")
     register_ui_apps(mcp)
-    # Resource should now be registered
-    assert STRUCTURE_VIEW_URI in {r.uri for r in mcp.list_resources()}
+
+    resources = asyncio.run(mcp.list_resources())
+    uris = {getattr(r, "uri", None) or str(r) for r in resources}
+    assert STRUCTURE_VIEW_URI in uris or any(STRUCTURE_VIEW_URI in str(r) for r in resources)
