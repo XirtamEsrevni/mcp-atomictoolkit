@@ -9,6 +9,7 @@ omit =
     src/mcp_atomictoolkit/mcp_server.py
     src/mcp_atomictoolkit/md_runner.py
     src/mcp_atomictoolkit/optimizers.py
+    src/mcp_atomictoolkit/ui_apps.py
     src/mcp_atomictoolkit/workflows/*
 
 [report]
