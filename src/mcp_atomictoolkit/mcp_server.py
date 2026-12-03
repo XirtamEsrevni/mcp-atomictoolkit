@@ -35,11 +35,21 @@ from mcp_atomictoolkit.workflows.core import (
     write_structure_workflow as write_structure_workflow_impl,
 )
 
+# MCP Apps viewer is optional — do not fail server startup if fastmcp.apps is unavailable
+try:
+    from mcp_atomictoolkit.ui_apps import register_ui_apps, structure_app
+    _UI_APPS_AVAILABLE = True
+except Exception:
+    _UI_APPS_AVAILABLE = False
+    def structure_app():  # type: ignore[misc]
+        return None
 
 mcp = FastMCP(
     "atomictoolkit",
     tasks=False,
 )
+if _UI_APPS_AVAILABLE:
+    register_ui_apps(mcp)
 
 logger = logging.getLogger("mcp_atomictoolkit.tools")
 
@@ -196,6 +206,10 @@ def _run_tool(tool_name: str, impl: Callable[..., Dict], **kwargs: Any) -> Dict:
     return with_downloadable_artifacts(result)
 
 
+def _app_kw() -> Dict[str, Any]:
+    return {"app": structure_app()} if _UI_APPS_AVAILABLE else {}
+
+
 @mcp.tool()
 async def list_workspace_capabilities_workflow() -> Dict:
     """List calculators, integrators, structure types, and edit operations."""
@@ -205,7 +219,7 @@ async def list_workspace_capabilities_workflow() -> Dict:
     )
 
 
-@mcp.tool()
+@mcp.tool(**_app_kw())
 async def build_structure_workflow(
     formula: str,
     structure_type: str = "bulk",
@@ -218,22 +232,7 @@ async def build_structure_workflow(
     output_format: Optional[str] = None,
     builder_kwargs: Optional[Dict] = None,
 ) -> Dict:
-    """Build an atomic structure and return metadata.
-
-    Args:
-        formula: Chemical formula (e.g. 'Fe', 'TiO2')
-        structure_type: Type of structure
-            ('bulk', 'surface', 'molecule', 'supercell', 'amorphous', 'liquid',
-            'bicrystal', 'polycrystal')
-        crystal_system: Crystal system for bulk ('fcc', 'bcc', 'sc', etc.)
-        lattice_constant: Lattice constant in Angstroms
-        pbc: Periodic boundary condition flags
-        cell: Explicit 3x3 cell matrix
-        cell_size: Cell lengths (a, b, c) if cell not provided
-        output_filepath: Output file path for the built structure
-        output_format: Output file format (optional)
-        builder_kwargs: Extra builder-specific parameters
-    """
+    """Build an atomic structure and return metadata."""
     return _run_tool(
         "build_structure_workflow",
         build_structure_workflow_impl,
@@ -250,7 +249,7 @@ async def build_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(**_app_kw())
 async def import_structure_workflow(
     contents: str,
     input_format: str = "xyz",
@@ -268,7 +267,7 @@ async def import_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(**_app_kw())
 async def manipulate_structure_workflow(
     input_filepath: str,
     operation: str,
@@ -290,7 +289,7 @@ async def manipulate_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(**_app_kw())
 async def analyze_structure_workflow(
     filepath: str,
     format: Optional[str] = None,
@@ -316,7 +315,7 @@ async def analyze_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(**_app_kw())
 async def write_structure_workflow(
     positions: List[List[float]],
     symbols: List[str],
@@ -336,7 +335,7 @@ async def write_structure_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(**_app_kw())
 async def optimize_structure_workflow(
     input_filepath: str,
     input_format: Optional[str] = None,
@@ -400,7 +399,7 @@ async def estimate_elastic_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(**_app_kw())
 async def run_md_workflow(
     input_filepath: str,
     input_format: Optional[str] = None,
@@ -444,7 +443,7 @@ async def run_md_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(**_app_kw())
 async def relax_and_md_workflow(
     input_filepath: str,
     input_format: Optional[str] = None,
@@ -484,7 +483,7 @@ async def relax_and_md_workflow(
     )
 
 
-@mcp.tool()
+@mcp.tool(**_app_kw())
 async def analyze_trajectory_workflow(
     filepath: str,
     format: Optional[str] = None,

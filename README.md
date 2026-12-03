@@ -47,7 +47,37 @@ If you need atomistic workflows exposed as MCP tools (instead of hand-wiring scr
 - **Isotropic bulk modulus** from a 5-point energy-vs-strain fit
 - **Analysis outputs**: RDF + coordination, MSD + thermo trends, VACF + diffusion
 - **Downloadable artifacts** (`xyz`, `extxyz`, `cif`, `traj`, `png`, `svg`, `csv`, `dat`, ...)
+- **Interactive MCP Apps viewers** for live, manipulable 3D structures and trajectories (matterviz + 3Dmol.js fallback)
 - **Registry-friendly endpoints** (`/healthz`, server card, Streamable HTTP root)
+
+---
+
+## 🎨 Interactive Viewers (MCP Apps)
+
+Structure-producing and trajectory-producing tools automatically attach an MCP Apps UI resource.
+
+In MCP hosts that support the Apps extension (`io.modelcontextprotocol/ui`), calling tools such as:
+
+- `build_structure_workflow`
+- `import_structure_workflow`
+- `manipulate_structure_workflow`
+- `analyze_structure_workflow`
+- `optimize_structure_workflow`
+- `run_md_workflow`
+- `relax_and_md_workflow`
+- `analyze_trajectory_workflow`
+
+renders a full-screen interactive viewer next to the tool result.
+
+**Viewer features:**
+- Preferred renderer: [matterviz](https://github.com/janosh/matterviz) custom elements (`<mv-structure>`, `<mv-trajectory>`) loaded from CDN
+- Automatic fallback to [3Dmol.js](https://3dmol.org) if matterviz fails
+- Copper-themed dark UI matching the project aesthetic
+- Live metadata (formula, atom count, status)
+- One-click download of the structure or trajectory artifact
+- Support for CIF, POSCAR/VASP, XYZ/extXYZ, and trajectory formats
+
+The viewer parses the tool result JSON, finds the appropriate artifact `download_url`, and loads it. No extra configuration is required on the client.
 
 ---
 
@@ -237,6 +267,7 @@ After the first push, confirm the package visibility is public under the reposit
 src/mcp_atomictoolkit/
   mcp_server.py          # FastMCP tool definitions
   http_app.py            # Starlette app + routing/endpoints
+  ui_apps.py             # MCP Apps interactive structure/trajectory viewer
   extra_tools.py         # Registration of recipe / job / analysis tools
   workflows/core.py      # High-level workflow orchestration
   workflows/phonopy_job.py  # Phonopy DOS + bands/thermal
