@@ -44,8 +44,8 @@ phonopy = [
 xnn = [
     "xnns>=0.1.0",
 ]
-dynasor = [
-    "dynasor>=2.0.0",
+modal = [
+    "modal>=0.70.0",
 ]
 test = [
     "hypothesis>=6.112.0",

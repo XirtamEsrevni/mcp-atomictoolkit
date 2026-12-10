@@ -214,8 +214,13 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         duration_ps: Optional[float] = None,
         trajectory_interval: int = 10,
         pressure_GPa: float = 0.0,
+        backend: str = "auto",
     ) -> Dict:
-        """Start a background MD job and return job_id. Poll get_job."""
+        """Start a background MD job and return job_id. Poll get_job.
+
+        backend: \"local\" | \"modal\" | \"auto\" (default). Modal requires the
+        optional modal package + credentials and a deployed app.
+        """
         return await asyncio.to_thread(
             run_tool,
             "submit_md_job",
@@ -231,6 +236,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             duration_ps=duration_ps,
             trajectory_interval=trajectory_interval,
             pressure_GPa=pressure_GPa,
+            backend=backend,
         )
 
     @mcp.tool(output_schema=None)
