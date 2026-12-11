@@ -42,7 +42,18 @@ Environment variables:
 - `ATOMIC_MODAL_APP` (default `atomictoolkit-jobs`)
 - `ATOMIC_MODAL_VOLUME` (default `atomictoolkit-artifacts`)
 
-### Lattice backend (stub)
+### Free testing
+
+Modal Starter plan is free and includes $30 of compute credits every month.
+Enough for many short MD runs on CPU or T4/L4 GPUs.
+
+After deploying the app, you can verify with:
+
+```bash
+python scripts/smoke_modal.py
+```
+
+## Lattice backend (stub)
 
 `backend="lattice"` is recognized and returns a clear NotImplemented error.
 Implement the gpuctl / API client in `src/mcp_atomictoolkit/compute/lattice.py` to enable it.
