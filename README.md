@@ -42,6 +42,7 @@ If you need atomistic workflows exposed as MCP tools (instead of hand-wiring scr
 - **Optimization** and **single-point** energy/forces/stress
 - **Molecular dynamics**: Velocity Verlet, Langevin, NVT Berendsen, **NPT Berendsen**
 - **Background jobs**: MD, NEB, phonons (ASE and phonopy), with `get_job` / `list_jobs` / `cancel_job`
+- **External compute**: optional Modal backend for durable long jobs (`backend="modal"` or `"auto"`)
 - **Phonopy** (optional): DOS, band structure, and thermal properties (free energy, entropy, heat capacity)
 - **Recipe tool** `relax_and_md_workflow` (relax then MD)
 - **Isotropic bulk modulus** from a 5-point energy-vs-strain fit

@@ -1,4 +1,7 @@
-"""Background atomistic jobs that survive an agent disconnect."""
+"""Background atomistic jobs that survive an agent disconnect.
+
+Supports local (in-process) and external (Modal) backends.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +12,7 @@ from uuid import uuid4
 
 from mcp_atomictoolkit.jobs import STORE
 from mcp_atomictoolkit.md_runner import run_md
+from mcp_atomictoolkit.compute import get_backend
 
 
 def _render_step_cap() -> Optional[int]:
@@ -53,9 +57,11 @@ def submit_md_job(
     duration_ps: Optional[float] = None,
     trajectory_interval: int = 10,
     pressure_GPa: float = 0.0,
+    backend: str = "auto",
 ) -> Dict:
     """Start MD and return immediately with a job_id.
 
+    backend: "local" | "modal" | "auto" (default auto = Modal if configured, else local).
     100 ps at 1 fs is 100000 steps. Poll get_job(job_id) from any later call.
     """
     try:
@@ -68,10 +74,11 @@ def submit_md_job(
         if requested_steps < 1:
             raise ValueError("steps must be at least 1")
 
+        # Local hosts still clamp; Modal ignores the Render cap.
         cap = _render_step_cap()
         applied_steps = requested_steps
         clamped = False
-        if cap is not None and requested_steps > cap:
+        if cap is not None and requested_steps > cap and backend.lower() != "modal":
             applied_steps = cap
             clamped = True
 
@@ -89,31 +96,66 @@ def submit_md_job(
             "clamped_for_host": clamped,
             "simulated_time_ps": applied_steps * timestep_fs / 1000.0,
             "outputs": outputs,
+            "pressure_GPa": pressure_GPa,
+            "trajectory_interval": trajectory_interval,
         }
 
-        def _runner(bound_job_id, progress, should_stop):
-            paths = _job_outputs(bound_job_id, output_trajectory_filepath)
-            return run_md(
-                input_filepath=input_filepath,
-                input_format=input_format,
-                output_trajectory_filepath=paths["trajectory"],
-                log_filepath=paths["log"],
-                summary_filepath=paths["summary"],
-                calculator_name=calculator_name,
-                integrator=integrator,
-                timestep_fs=timestep_fs,
-                temperature_K=temperature_K,
-                steps=applied_steps,
-                trajectory_interval=max(1, trajectory_interval),
-                pressure_GPa=pressure_GPa,
-                progress_callback=lambda done, total: progress(
-                    {"completed": done, "total": total, "message": f"{done}/{total} steps"}
-                ),
-                should_stop=should_stop,
-            )
+        backend_impl = get_backend(backend)
+        backend_info = backend_impl.submit("md", params, job_id)
 
-        record = STORE.submit("md", _runner, params=params, job_id=job_id)
-        record["next_action"] = f"Call get_job with job_id={record['job_id']} until status is completed, failed, or cancelled."
+        # Always write a local record so get_job / list_jobs work uniformly.
+        record = {
+            "job_id": job_id,
+            "kind": "md",
+            "status": backend_info.get("status", "queued"),
+            "backend": backend_impl.name,
+            "external_id": backend_info.get("external_id"),
+            "progress": {"completed": 0, "total": applied_steps, "message": backend_info.get("message", "queued")},
+            "params": params,
+            "result": backend_info.get("result"),
+            "error": backend_info.get("error"),
+            "created_at": STORE._now() if hasattr(STORE, "_now") else None,
+            "updated_at": None,
+            "reconnect": {
+                "tool": "get_job",
+                "job_id": job_id,
+                "note": "Call get_job with this job_id. Modal jobs survive MCP process restarts.",
+            },
+        }
+        # Persist via the JobStore writer (re-using its path logic).
+        STORE._write(record)
+
+        # For local backend we still need to launch the thread via STORE.submit
+        if backend_impl.name == "local":
+            def _runner(bound_job_id, progress, should_stop):
+                paths = _job_outputs(bound_job_id, output_trajectory_filepath)
+                return run_md(
+                    input_filepath=input_filepath,
+                    input_format=input_format,
+                    output_trajectory_filepath=paths["trajectory"],
+                    log_filepath=paths["log"],
+                    summary_filepath=paths["summary"],
+                    calculator_name=calculator_name,
+                    integrator=integrator,
+                    timestep_fs=timestep_fs,
+                    temperature_K=temperature_K,
+                    steps=applied_steps,
+                    trajectory_interval=max(1, trajectory_interval),
+                    pressure_GPa=pressure_GPa,
+                    progress_callback=lambda done, total: progress(
+                        {"completed": done, "total": total, "message": f"{done}/{total} steps"}
+                    ),
+                    should_stop=should_stop,
+                )
+
+            # Overwrite with the real STORE record that starts the thread.
+            record = STORE.submit("md", _runner, params=params, job_id=job_id)
+            record["backend"] = "local"
+
+        record["next_action"] = (
+            f"Call get_job with job_id={job_id} until status is completed, failed, or cancelled. "
+            f"Backend: {backend_impl.name}."
+        )
         return record
     except Exception as exc:
         return {
@@ -125,19 +167,32 @@ def submit_md_job(
 
 def get_job(job_id: str) -> Dict:
     try:
-        return STORE.get(job_id)
+        record = STORE.get(job_id)
     except KeyError:
         return {
             "status": "error",
-            "error": {"type": "KeyError", "message": f"Unknown job_id {job_id}. Jobs live on this server process only."},
+            "error": {"type": "KeyError", "message": f"Unknown job_id {job_id}."},
             "job_id": job_id,
         }
-    except Exception as exc:
-        return {
-            "status": "error",
-            "error": {"type": exc.__class__.__name__, "message": str(exc)},
-            "job_id": job_id,
-        }
+
+    backend_name = record.get("backend", "local")
+    if backend_name == "modal" and record.get("external_id"):
+        from mcp_atomictoolkit.compute.modal import ModalBackend
+        try:
+            remote = ModalBackend().status(job_id, record.get("external_id"))
+            # Merge remote status into the local record for the caller.
+            record["status"] = remote.get("status", record["status"])
+            if remote.get("result"):
+                record["result"] = remote["result"]
+            if remote.get("progress"):
+                record["progress"] = {**record.get("progress", {}), **remote["progress"]}
+            if remote.get("error"):
+                record["error"] = remote["error"]
+            STORE._write(record)
+        except Exception:
+            pass  # keep the local record if Modal poll fails
+
+    return record
 
 
 def list_jobs(limit: int = 20) -> Dict:
@@ -153,16 +208,20 @@ def list_jobs(limit: int = 20) -> Dict:
 
 def cancel_job(job_id: str) -> Dict:
     try:
-        return STORE.request_cancel(job_id)
+        record = STORE.get(job_id)
     except KeyError:
         return {
             "status": "error",
             "error": {"type": "KeyError", "message": f"Unknown job_id {job_id}"},
             "job_id": job_id,
         }
-    except Exception as exc:
-        return {
-            "status": "error",
-            "error": {"type": exc.__class__.__name__, "message": str(exc)},
-            "job_id": job_id,
-        }
+
+    backend_name = record.get("backend", "local")
+    if backend_name == "modal" and record.get("external_id"):
+        from mcp_atomictoolkit.compute.modal import ModalBackend
+        remote = ModalBackend().cancel(job_id, record.get("external_id"))
+        record["status"] = remote.get("status", "cancel_requested")
+        STORE._write(record)
+        return record
+
+    return STORE.request_cancel(job_id)

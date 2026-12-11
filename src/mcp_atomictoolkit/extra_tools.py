@@ -201,8 +201,25 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             input_format=input_format,
         )
 
+    @mcp.tool()
+    async def list_compute_backends() -> Dict:
+        """List available compute backends and which one auto would select."""
+        from mcp_atomictoolkit.compute import get_backend
+        from mcp_atomictoolkit.compute.modal import modal_available
+
+        auto = get_backend("auto")
+        return {
+            "available": ["local", "modal", "lattice"],
+            "auto_selected": auto.name,
+            "modal_configured": modal_available(),
+            "notes": {
+                "local": "In-process threads; dies on restart.",
+                "modal": "Durable serverless; requires modal package + token + deployed app.",
+                "lattice": "Stub – returns NotImplemented until API client is added.",
+            },
+        }
+
     @mcp.tool(output_schema=None)
-    async def submit_md_job(
         input_filepath: str,
         input_format: Optional[str] = None,
         output_trajectory_filepath: str = "md.extxyz",
@@ -214,8 +231,13 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         duration_ps: Optional[float] = None,
         trajectory_interval: int = 10,
         pressure_GPa: float = 0.0,
+        backend: str = "auto",
     ) -> Dict:
-        """Start a background MD job and return job_id. Poll get_job."""
+        """Start a background MD job and return job_id. Poll get_job.
+
+        backend: \"local\" | \"modal\" | \"auto\" (default). Modal requires the
+        optional modal package + credentials and a deployed app.
+        """
         return await asyncio.to_thread(
             run_tool,
             "submit_md_job",
@@ -231,6 +253,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             duration_ps=duration_ps,
             trajectory_interval=trajectory_interval,
             pressure_GPa=pressure_GPa,
+            backend=backend,
         )
 
     @mcp.tool(output_schema=None)
