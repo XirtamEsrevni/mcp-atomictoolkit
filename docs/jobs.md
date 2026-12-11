@@ -21,9 +21,9 @@ Set `backend="modal"` (or leave `"auto"` when Modal credentials are present).
 
 Requirements:
 
-- `pip install modal` (or `pip install -e '.[modal]'`)
+- `pip install -e '.[modal]'`
 - Modal token: `modal token set` or `MODAL_TOKEN_ID` / `MODAL_TOKEN_SECRET`
-- Deploy the app once:
+- Deploy the app once (the image installs the package from pyproject.toml):
 
 ```bash
 modal deploy src/mcp_atomictoolkit/compute/modal_app.py
@@ -33,7 +33,8 @@ Modal jobs:
 
 - Survive MCP process restarts / host sleep.
 - Are not subject to the Render step clamp.
-- Write artifacts to a Modal Volume (`ATOMIC_MODAL_VOLUME`, default `atomictoolkit-artifacts`).
+- Automatically upload the input structure to the Modal Volume before spawn.
+- Write artifacts (trajectory, log, summary) back to the volume under `/artifacts/<job_id>/`.
 - Are polled via `get_job` which queries the Modal FunctionCall.
 
 Environment variables:
@@ -41,4 +42,12 @@ Environment variables:
 - `ATOMIC_MODAL_APP` (default `atomictoolkit-jobs`)
 - `ATOMIC_MODAL_VOLUME` (default `atomictoolkit-artifacts`)
 
-Lattice / other GPU clouds will follow the same `ComputeBackend` interface.
+### Lattice backend (stub)
+
+`backend="lattice"` is recognized and returns a clear NotImplemented error.
+Implement the gpuctl / API client in `src/mcp_atomictoolkit/compute/lattice.py` to enable it.
+
+## Other job kinds
+
+NEB and phonon jobs currently always use the local backend. Extending them to Modal is a small follow-up once the MD path is proven.
+

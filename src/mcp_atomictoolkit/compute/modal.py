@@ -14,6 +14,7 @@ Artifacts are written to a Modal Volume and can be downloaded later.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 try:
@@ -58,10 +59,22 @@ class ModalBackend:
         return self._function
 
     def submit(self, kind: str, params: Dict[str, Any], job_id: str) -> Dict[str, Any]:
-        """Spawn the job on Modal and return the FunctionCall object_id."""
+        """Spawn the job on Modal and return the FunctionCall object_id.
+
+        If an input_filepath is present, upload it to the Modal volume first
+        so the remote function can read it.
+        """
         try:
             fn = self._get_function()
-            # Pass job_id so the remote side can write artifacts under a known path.
+            # Upload input structure if present
+            input_path = params.get("input_filepath")
+            if input_path and Path(input_path).exists():
+                vol = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
+                remote_input = f"/{job_id}/input{Path(input_path).suffix or '.extxyz'}"
+                with vol.batch_upload() as batch:
+                    batch.put_file(input_path, remote_input)
+                params = {**params, "remote_input_path": f"/artifacts{remote_input}"}
+
             call = fn.spawn(kind=kind, params=params, job_id=job_id)
             return {
                 "backend": self.name,
@@ -70,6 +83,7 @@ class ModalBackend:
                 "message": f"Spawned on Modal app '{APP_NAME}'.",
                 "modal_app": APP_NAME,
                 "modal_function": FUNCTION_NAME,
+                "remote_input_path": params.get("remote_input_path"),
             }
         except Exception as exc:
             return {

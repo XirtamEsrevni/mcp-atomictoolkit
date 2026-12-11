@@ -36,12 +36,15 @@ def get_backend(name: str = "auto") -> ComputeBackend:
     """Resolve a backend by name. 'auto' prefers Modal when configured, else local."""
     from mcp_atomictoolkit.compute.local import LocalBackend
     from mcp_atomictoolkit.compute.modal import ModalBackend, modal_available
+    from mcp_atomictoolkit.compute.lattice import LatticeBackend
 
     name = (name or "auto").lower()
     if name == "local":
         return LocalBackend()
     if name == "modal":
         return ModalBackend()
+    if name == "lattice":
+        return LatticeBackend()
     # auto
     if modal_available():
         return ModalBackend()
