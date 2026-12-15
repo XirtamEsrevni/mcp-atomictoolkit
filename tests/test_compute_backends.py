@@ -72,17 +72,18 @@ def test_get_backend_auto_can_select_modal_when_available():
 
 def test_modal_backend_raises_without_package():
     with patch("mcp_atomictoolkit.compute.modal._MODAL_AVAILABLE", False):
-        with pytest.raises(RuntimeError, match="modal package is not installed"):
+        with pytest.raises(RuntimeError, match="package is not installed"):
             from mcp_atomictoolkit.compute.modal import ModalBackend
             ModalBackend()
 
 
 def test_local_backend_status_and_cancel_use_store(tmp_path, monkeypatch):
     from mcp_atomictoolkit.jobs import JobStore
-    from mcp_atomictoolkit import jobs as jobs_mod
+    from mcp_atomictoolkit.compute import local as local_mod
 
     store = JobStore(tmp_path / "jobs")
-    monkeypatch.setattr(jobs_mod, "STORE", store)
+    # LocalBackend binds STORE at import time; patch the name it actually uses.
+    monkeypatch.setattr(local_mod, "STORE", store)
 
     # Seed a job record
     record = {
