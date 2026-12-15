@@ -33,9 +33,16 @@ Modal jobs:
 
 - Survive MCP process restarts / host sleep.
 - Are not subject to the Render step clamp.
-- Automatically upload the input structure to the Modal Volume before spawn.
-- Write artifacts (trajectory, log, summary) back to the volume under `/artifacts/<job_id>/`.
+- Automatically upload input structures to the Modal Volume before spawn
+  (supports `input_filepath` for MD/phonons and `initial_filepath` / `final_filepath` for NEB).
+- Write artifacts (trajectory, log, DOS, etc.) back to the volume under `/artifacts/<job_id>/`.
 - Are polled via `get_job` which queries the Modal FunctionCall.
+
+Supported kinds on Modal:
+
+- `md` — molecular dynamics (full runner)
+- `neb` — nudged elastic band (ASE NEB + FIRE)
+- `phonon` — finite-displacement phonon DOS (ASE Phonons)
 
 Environment variables:
 
@@ -49,5 +56,8 @@ Implement the gpuctl / API client in `src/mcp_atomictoolkit/compute/lattice.py` 
 
 ## Other job kinds
 
-NEB and phonon jobs currently always use the local backend. Extending them to Modal is a small follow-up once the MD path is proven.
+NEB and phonon jobs currently always use the local backend when called via their dedicated tools.
+They can be routed to Modal by using the lower-level backend path or by extending the tool wrappers
+(see `submit_md_job` for the pattern).
 
+List available backends with the `list_compute_backends` tool.
