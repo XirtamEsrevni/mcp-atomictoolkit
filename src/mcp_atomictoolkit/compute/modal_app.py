@@ -6,9 +6,9 @@ Deploy once:
 
 The function `run_atomistic_job` receives kind + params + job_id.
 Input structures are expected to have been uploaded to the volume under
-`/artifacts/<job_id>/input.*` by the client-side ModalBackend.
+`/artifacts/<job_id>/` by the client-side ModalBackend.
 
-Artifacts (trajectories, etc.) are written back to the same volume path
+Artifacts (trajectories, DOS, etc.) are written back to the same volume path
 and committed.
 """
 
@@ -42,6 +42,130 @@ app = modal.App(APP_NAME)
 volume = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
 
 
+def _run_md(params: dict, job_dir: Path) -> dict:
+    from mcp_atomictoolkit.md_runner import run_md
+
+    input_path = params.get("remote_input_filepath") or params.get("remote_input_path") or str(job_dir / "input.extxyz")
+    out_traj = str(job_dir / "md.extxyz")
+    log_path = str(job_dir / "md.log")
+    summary_path = str(job_dir / "md_summary.txt")
+
+    result = run_md(
+        input_filepath=input_path,
+        input_format=params.get("input_format"),
+        output_trajectory_filepath=out_traj,
+        log_filepath=log_path,
+        summary_filepath=summary_path,
+        calculator_name=params.get("calculator_name", "emt"),
+        integrator=params.get("integrator", "nvt"),
+        timestep_fs=float(params.get("timestep_fs", 1.0)),
+        temperature_K=float(params.get("temperature_K", 300.0)),
+        steps=int(params.get("steps", 100)),
+        trajectory_interval=max(1, int(params.get("trajectory_interval", 10))),
+        pressure_GPa=float(params.get("pressure_GPa", 0.0)),
+    )
+    return {
+        "status": "success",
+        "kind": "md",
+        "trajectory": out_traj,
+        "summary": result.as_dict() if hasattr(result, "as_dict") else result,
+        "artifacts": [out_traj, log_path, summary_path],
+    }
+
+
+def _run_neb(params: dict, job_dir: Path) -> dict:
+    """Run ASE NEB inside Modal. Expects remote_initial_filepath and remote_final_filepath."""
+    from ase.io import read, write
+    from ase.mep import NEB
+    from ase.optimize import FIRE
+    import numpy as np
+    from mcp_atomictoolkit.calculators import resolve_calculator
+
+    initial_path = params.get("remote_initial_filepath") or str(job_dir / "initial_filepath.extxyz")
+    final_path = params.get("remote_final_filepath") or str(job_dir / "final_filepath.extxyz")
+    n_images = int(params.get("n_images", 3))
+    calculator_name = params.get("calculator_name", "emt")
+    fmax = float(params.get("fmax", 0.1))
+    max_steps = int(params.get("max_steps", 20))
+
+    initial = read(initial_path)
+    final = read(final_path)
+    if len(initial) != len(final):
+        raise ValueError("initial and final structures must have the same atom count")
+
+    species = sorted(set(initial.get_chemical_symbols()))
+    calculator, calculator_used, calculator_errors = resolve_calculator(calculator_name, species=species)
+
+    images = [initial] + [initial.copy() for _ in range(n_images)] + [final]
+    neb = NEB(images, method="improvedtangent", allow_shared_calculator=True)
+    neb.interpolate(mic=True)
+    for image in images:
+        image.calc = calculator
+
+    opt = FIRE(neb, logfile=str(job_dir / "neb.log"))
+    opt.run(fmax=fmax, steps=max_steps)
+
+    energies = [float(image.get_potential_energy()) for image in images]
+    barrier = max(energies) - energies[0]
+    traj = job_dir / "neb.traj"
+    write(traj, images)
+
+    return {
+        "status": "success",
+        "kind": "neb",
+        "barrier_eV": barrier,
+        "energies_eV": energies,
+        "n_images": n_images,
+        "trajectory": str(traj),
+        "calculator_used": calculator_used,
+        "artifacts": [str(traj), str(job_dir / "neb.log")],
+    }
+
+
+def _run_phonon(params: dict, job_dir: Path) -> dict:
+    """Finite-displacement phonon DOS inside Modal."""
+    from ase.io import read
+    from ase.phonons import Phonons
+    import numpy as np
+    from mcp_atomictoolkit.calculators import resolve_calculator
+
+    input_path = params.get("remote_input_filepath") or params.get("remote_input_path") or str(job_dir / "input.extxyz")
+    supercell = tuple(params.get("supercell") or [1, 1, 1])
+    kpts = tuple(params.get("kpts") or [2, 2, 2])
+    delta = float(params.get("delta", 0.01))
+    npts = int(params.get("npts", 50))
+    calculator_name = params.get("calculator_name", "emt")
+
+    atoms = read(input_path)
+    species = sorted(set(atoms.get_chemical_symbols()))
+    calculator, calculator_used, calculator_errors = resolve_calculator(calculator_name, species=species)
+
+    phonons = Phonons(atoms, calculator, supercell=supercell, delta=delta, name=str(job_dir / "phonon"))
+    phonons.run()
+    phonons.read(acoustic=True)
+    raw = phonons.get_dos(kpts=kpts)
+    mode_energies = np.asarray(raw.get_energies(), dtype=float)
+    grid = raw.sample_grid(npts=npts, width=1e-3)
+    grid_omega = grid.get_energies()
+    grid_dos = grid.get_weights()
+
+    dos_path = job_dir / "phonon_dos.csv"
+    rows = ["omega_eV,dos"]
+    rows.extend(f"{float(w)},{float(d)}" for w, d in zip(grid_omega, grid_dos))
+    dos_path.write_text("\n".join(rows), encoding="utf-8")
+
+    return {
+        "status": "success",
+        "kind": "phonon",
+        "n_modes": int(mode_energies.size),
+        "omega_min_eV": float(np.min(mode_energies)),
+        "omega_max_eV": float(np.max(mode_energies)),
+        "dos_filepath": str(dos_path),
+        "calculator_used": calculator_used,
+        "artifacts": [str(dos_path)],
+    }
+
+
 @app.function(
     image=image,
     volumes={"/artifacts": volume},
@@ -57,53 +181,17 @@ def run_atomistic_job(kind: str, params: dict, job_id: str) -> dict:
 
     try:
         if kind == "md":
-            from mcp_atomictoolkit.md_runner import run_md
+            result = _run_md(params, job_dir)
+        elif kind == "neb":
+            result = _run_neb(params, job_dir)
+        elif kind == "phonon":
+            result = _run_phonon(params, job_dir)
+        else:
+            result = {"status": "error", "message": f"Unsupported kind: {kind}"}
 
-            # Expect the input file to have been uploaded by the backend.
-            input_path = params.get("remote_input_path") or str(job_dir / "input.extxyz")
-            out_traj = str(job_dir / "md.extxyz")
-            log_path = str(job_dir / "md.log")
-            summary_path = str(job_dir / "md_summary.txt")
-
-            result = run_md(
-                input_filepath=input_path,
-                input_format=params.get("input_format"),
-                output_trajectory_filepath=out_traj,
-                log_filepath=log_path,
-                summary_filepath=summary_path,
-                calculator_name=params.get("calculator_name", "emt"),
-                integrator=params.get("integrator", "nvt"),
-                timestep_fs=float(params.get("timestep_fs", 1.0)),
-                temperature_K=float(params.get("temperature_K", 300.0)),
-                steps=int(params.get("steps", 100)),
-                trajectory_interval=max(1, int(params.get("trajectory_interval", 10))),
-                pressure_GPa=float(params.get("pressure_GPa", 0.0)),
-            )
-            volume.commit()
-            return {
-                "status": "success",
-                "job_id": job_id,
-                "kind": kind,
-                "trajectory": out_traj,
-                "summary": result.as_dict() if hasattr(result, "as_dict") else result,
-                "artifacts": [out_traj, log_path, summary_path],
-            }
-
-        if kind == "neb":
-            # Placeholder – full NEB runner can be imported similarly once
-            # the input images are uploaded.
-            return {
-                "status": "error",
-                "message": "NEB on Modal is scaffolded; upload initial/final and call the real runner next.",
-            }
-
-        if kind == "phonon":
-            return {
-                "status": "error",
-                "message": "Phonon on Modal is scaffolded; wire ASE Phonons next.",
-            }
-
-        return {"status": "error", "message": f"Unsupported kind: {kind}"}
+        volume.commit()
+        result["job_id"] = job_id
+        return result
 
     except Exception as exc:
         volume.commit()  # still persist any partial output
