@@ -42,6 +42,28 @@ def modal_available() -> bool:
     return True
 
 
+def _upload_inputs(params: Dict[str, Any], job_id: str) -> Dict[str, Any]:
+    """Upload any local input files referenced in params to the Modal volume.
+
+    Recognizes:
+    - input_filepath (MD, phonons)
+    - initial_filepath / final_filepath (NEB)
+    """
+    vol = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
+    remote_paths = {}
+    keys = ["input_filepath", "initial_filepath", "final_filepath"]
+    with vol.batch_upload() as batch:
+        for key in keys:
+            local = params.get(key)
+            if not local or not Path(local).exists():
+                continue
+            suffix = Path(local).suffix or ".extxyz"
+            remote = f"/{job_id}/{key}{suffix}"
+            batch.put_file(local, remote)
+            remote_paths[f"remote_{key}"] = f"/artifacts{remote}"
+    return {**params, **remote_paths}
+
+
 class ModalBackend:
     name = "modal"
 
@@ -59,22 +81,10 @@ class ModalBackend:
         return self._function
 
     def submit(self, kind: str, params: Dict[str, Any], job_id: str) -> Dict[str, Any]:
-        """Spawn the job on Modal and return the FunctionCall object_id.
-
-        If an input_filepath is present, upload it to the Modal volume first
-        so the remote function can read it.
-        """
+        """Spawn the job on Modal and return the FunctionCall object_id."""
         try:
             fn = self._get_function()
-            # Upload input structure if present
-            input_path = params.get("input_filepath")
-            if input_path and Path(input_path).exists():
-                vol = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
-                remote_input = f"/{job_id}/input{Path(input_path).suffix or '.extxyz'}"
-                with vol.batch_upload() as batch:
-                    batch.put_file(input_path, remote_input)
-                params = {**params, "remote_input_path": f"/artifacts{remote_input}"}
-
+            params = _upload_inputs(params, job_id)
             call = fn.spawn(kind=kind, params=params, job_id=job_id)
             return {
                 "backend": self.name,
@@ -83,7 +93,7 @@ class ModalBackend:
                 "message": f"Spawned on Modal app '{APP_NAME}'.",
                 "modal_app": APP_NAME,
                 "modal_function": FUNCTION_NAME,
-                "remote_input_path": params.get("remote_input_path"),
+                "remote_paths": {k: v for k, v in params.items() if k.startswith("remote_")},
             }
         except Exception as exc:
             return {
