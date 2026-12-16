@@ -5,4 +5,544 @@ from __future__ import annotations
 import asyncio
 from typing import Callable, Dict, List, Optional
 
-# ... (full content restored in next step if truncated)
+
+from mcp_atomictoolkit.calculators import DEFAULT_CALCULATOR_NAME
+from mcp_atomictoolkit.discovery_calculators import list_discovery_calculators
+from mcp_atomictoolkit.workflows.recipes import (
+    add_adsorbate_workflow,
+    convert_structure_workflow,
+    equation_of_state_workflow,
+    standardize_cell_workflow,
+    vacancy_formation_workflow,
+)
+from mcp_atomictoolkit.workflows.job_workflows import (
+    cancel_job,
+    get_job,
+    list_jobs,
+    submit_md_job,
+)
+from mcp_atomictoolkit.workflows.surface import surface_energy_workflow
+from mcp_atomictoolkit.workflows.neb import submit_neb_job
+from mcp_atomictoolkit.workflows.phonons import submit_phonon_job
+from mcp_atomictoolkit.workflows.phonon_bands import submit_phonon_bands_job
+from mcp_atomictoolkit.workflows.fit_lj import fit_lj_and_save
+from mcp_atomictoolkit.workflows.fit_morse import fit_morse_and_save
+from mcp_atomictoolkit.workflows.fit_buckingham import fit_buckingham_and_save
+from mcp_atomictoolkit.analysis.thermodynamics import trajectory_thermodynamics
+from mcp_atomictoolkit.analysis.comparison import structure_rmsd
+from mcp_atomictoolkit.analysis.lite_isf import lite_intermediate_scattering
+from mcp_atomictoolkit.io_handlers import export_lammps_data
+from mcp_atomictoolkit.workflows.batch import batch_single_point
+from mcp_atomictoolkit.analysis.coordination import coordination_analysis
+from mcp_atomictoolkit.workflows.constraints import apply_fixed_atoms
+from mcp_atomictoolkit.workflows.substitute import substitute_atom
+from mcp_atomictoolkit.workflows.batch_optimize import batch_optimize
+from mcp_atomictoolkit.workflows.phonopy_job import submit_phonopy_job, submit_phonopy_bands_job
+from mcp_atomictoolkit.workflows.dynasor import submit_dynasor_job
+from mcp_atomictoolkit.catalog import (
+    list_catalog_entries,
+    register_catalog_entry,
+    remove_catalog_entry,
+)
+from mcp_atomictoolkit.workflows.elastic import compute_elastic_tensor
+from mcp_atomictoolkit.calculator_registry import register_calculator_from_file, list_registered
+
+_REGISTERED = False
+
+
+def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
+    """Attach recipe and job tools to `mcp` once."""
+    global _REGISTERED
+    if _REGISTERED:
+        return
+
+
+    @mcp.tool()
+    async def list_tools_catalog() -> Dict:
+        """Return the full tool catalog with short descriptions for agent discovery."""
+        from mcp_atomictoolkit.http_app import TOOL_NAMES
+        descriptions = {
+            "list_workspace_capabilities_workflow": "Report available calculators, integrators, and structure operations.",
+            "list_discovery_calculators_workflow": "List Matbench Discovery MLIPs (requires [discovery] extra).",
+            "list_xnn_models_workflow": "List available MolSSI xnn foundation models (requires [xnn] extra).",
+            "describe_calculator_status_workflow": "Probe emt/lj/morse/kim/orb/nequix/xnn and report which are importable.",
+            "build_structure_workflow": "Build common crystals, molecules, or surfaces from ASE.",
+            "optimize_structure_workflow": "Relax a structure with the selected calculator.",
+            "single_point_workflow": "Compute energy and forces for a fixed structure.",
+            "estimate_elastic_workflow": "Estimate bulk modulus from isotropic strains.",
+            "equation_of_state_workflow": "Fit an equation of state and report volume/energy.",
+            "vacancy_formation_workflow": "Compute vacancy formation energy.",
+            "surface_energy_workflow": "Compute surface energy for a slab.",
+            "submit_md_job": "Submit a molecular dynamics job (poll with get_job).",
+            "submit_phonopy_job": "Submit a phonopy DOS job (requires phonopy).",
+            "submit_phonopy_bands_job": "Submit a phonopy band structure + thermal properties job.",
+            "submit_neb_job": "Submit a nudged elastic band job.",
+            "get_job": "Poll a background job by id.",
+            "list_jobs": "List recent background jobs.",
+            "cancel_job": "Cancel a running background job.",
+            "list_catalog_entries": "List saved potential or structure catalog entries.",
+            "list_registered_calculators": "List calculators registered in the local registry.",
+        }
+        return {
+            "tools": [
+                {"name": name, "description": descriptions.get(name, name)}
+                for name in TOOL_NAMES
+            ],
+            "count": len(TOOL_NAMES),
+        }
+
+    @mcp.tool()
+    async def list_discovery_calculators_workflow() -> Dict:
+        """List Matbench Discovery calculator registry keys and import status.
+
+        Does not import torch or matbench-discovery. Safe on hosts without the discovery extra.
+        """
+        return run_tool(
+            "list_discovery_calculators_workflow",
+            list_discovery_calculators,
+        )
+
+    
+    @mcp.tool()
+    async def list_xnn_models_workflow() -> Dict:
+        """List available MolSSI xnn foundation models (requires optional [xnn] extra)."""
+        from mcp_atomictoolkit.calculators import list_xnn_models
+        return list_xnn_models()
+
+    @mcp.tool(output_schema=None)
+    async def submit_phonopy_bands_job(
+        input_filepath: str,
+        calculator_name: str = "emt",
+        supercell: Optional[List[int]] = None,
+        displacement: float = 0.01,
+        npoints: int = 51,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Submit a phonopy band structure and thermal properties job.
+
+        Requires phonopy. Disabled on Render. Returns job_id; poll get_job.
+        Produces band CSV+PNG and thermal properties CSV.
+        """
+        return await asyncio.to_thread(
+            run_tool,
+            "submit_phonopy_bands_job",
+            submit_phonopy_bands_job,
+            input_filepath=input_filepath,
+            calculator_name=calculator_name,
+            supercell=supercell,
+            displacement=displacement,
+            npoints=npoints,
+            input_format=input_format,
+        )
+
+    @mcp.tool(output_schema=None)
+    async def submit_phonopy_job(
+        input_filepath: str,
+        calculator_name: str = "emt",
+        supercell: Optional[List[int]] = None,
+        displacement: float = 0.01,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Submit a phonopy phonon DOS job. Poll get_job. Disabled on Render."""
+        return await asyncio.to_thread(
+            run_tool,
+            "submit_phonopy_job",
+            submit_phonopy_job,
+            input_filepath=input_filepath,
+            calculator_name=calculator_name,
+            supercell=supercell,
+            displacement=displacement,
+            input_format=input_format,
+        )
+
+    @mcp.tool(output_schema=None)
+    async def submit_phonon_job(
+        input_filepath: str,
+        calculator_name: str = "emt",
+        supercell: Optional[List[int]] = None,
+        delta: float = 0.01,
+        kpts: Optional[List[int]] = None,
+        npts: int = 50,
+        input_format: Optional[str] = None,
+        backend: str = "auto",
+    ) -> Dict:
+        """Submit an ASE finite-displacement phonon DOS job. Poll get_job.
+
+        backend: "local" | "modal" | "auto" (default).
+        """
+        return await asyncio.to_thread(
+            run_tool,
+            "submit_phonon_job",
+            submit_phonon_job,
+            input_filepath=input_filepath,
+            calculator_name=calculator_name,
+            supercell=supercell,
+            delta=delta,
+            kpts=kpts,
+            npts=npts,
+            input_format=input_format,
+            backend=backend,
+        )
+
+    @mcp.tool(output_schema=None)
+    async def submit_phonon_bands_job(
+        input_filepath: str,
+        calculator_name: str = "emt",
+        supercell: Optional[List[int]] = None,
+        delta: float = 0.01,
+        npoints: int = 20,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Submit an ASE finite-displacement phonon band structure job. Poll get_job."""
+        return await asyncio.to_thread(
+            run_tool,
+            "submit_phonon_bands_job",
+            submit_phonon_bands_job,
+            input_filepath=input_filepath,
+            calculator_name=calculator_name,
+            supercell=supercell,
+            delta=delta,
+            npoints=npoints,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def list_compute_backends() -> Dict:
+        """List available compute backends and which one auto would select."""
+        from mcp_atomictoolkit.compute import get_backend
+        from mcp_atomictoolkit.compute.modal import modal_available
+
+        auto = get_backend("auto")
+        return {
+            "available": ["local", "modal", "lattice"],
+            "auto_selected": auto.name,
+            "modal_configured": modal_available(),
+            "notes": {
+                "local": "In-process threads; dies on restart.",
+                "modal": "Durable serverless; requires modal package + token + deployed app.",
+                "lattice": "Stub – returns NotImplemented until API client is added.",
+            },
+        }
+
+    @mcp.tool(output_schema=None)
+    async def submit_md_job(
+        input_filepath: str,
+        input_format: Optional[str] = None,
+        output_trajectory_filepath: str = "md.extxyz",
+        calculator_name: str = "auto",
+        integrator: str = "nvt",
+        timestep_fs: float = 1.0,
+        temperature_K: float = 300.0,
+        steps: Optional[int] = None,
+        duration_ps: Optional[float] = None,
+        trajectory_interval: int = 10,
+        pressure_GPa: float = 0.0,
+        backend: str = "auto",
+    ) -> Dict:
+        """Start a background MD job and return job_id. Poll get_job.
+
+        backend: \"local\" | \"modal\" | \"auto\" (default). Modal requires the
+        optional modal package + credentials and a deployed app.
+        """
+        return await asyncio.to_thread(
+            run_tool,
+            "submit_md_job",
+            submit_md_job,
+            input_filepath=input_filepath,
+            input_format=input_format,
+            output_trajectory_filepath=output_trajectory_filepath,
+            calculator_name=calculator_name,
+            integrator=integrator,
+            timestep_fs=timestep_fs,
+            temperature_K=temperature_K,
+            steps=steps,
+            duration_ps=duration_ps,
+            trajectory_interval=trajectory_interval,
+            pressure_GPa=pressure_GPa,
+            backend=backend,
+        )
+
+    @mcp.tool(output_schema=None)
+    async def get_job(job_id: str) -> Dict:
+        """Get the status and result of a background job."""
+        return await asyncio.to_thread(run_tool, "get_job", get_job, job_id=job_id)
+
+    @mcp.tool(output_schema=None)
+    async def list_jobs(limit: int = 20) -> Dict:
+        """List recent background jobs."""
+        return await asyncio.to_thread(run_tool, "list_jobs", list_jobs, limit=limit)
+
+    @mcp.tool(output_schema=None)
+    async def cancel_job(job_id: str) -> Dict:
+        """Request cancellation of a background job."""
+        return await asyncio.to_thread(run_tool, "cancel_job", cancel_job, job_id=job_id)
+
+    @mcp.tool()
+    async def surface_energy_workflow(
+        input_filepath: str,
+        miller: List[int],
+        calculator_name: str = DEFAULT_CALCULATOR_NAME,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Compute surface energy for a given Miller index."""
+        return run_tool(
+            "surface_energy_workflow",
+            surface_energy_workflow,
+            input_filepath=input_filepath,
+            miller=miller,
+            calculator_name=calculator_name,
+            input_format=input_format,
+        )
+
+    @mcp.tool(output_schema=None)
+    async def submit_neb_job(
+        initial_filepath: str,
+        final_filepath: str,
+        calculator_name: str = "emt",
+        n_images: int = 5,
+        input_format: Optional[str] = None,
+        backend: str = "auto",
+    ) -> Dict:
+        """Submit a NEB job. Poll get_job.
+
+        backend: "local" | "modal" | "auto" (default).
+        """
+        return await asyncio.to_thread(
+            run_tool,
+            "submit_neb_job",
+            submit_neb_job,
+            initial_filepath=initial_filepath,
+            final_filepath=final_filepath,
+            calculator_name=calculator_name,
+            n_images=n_images,
+            input_format=input_format,
+            backend=backend,
+        )
+
+    @mcp.tool()
+    async def equation_of_state_workflow(
+        input_filepath: str,
+        calculator_name: str = DEFAULT_CALCULATOR_NAME,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Fit an equation of state and return bulk modulus and equilibrium volume."""
+        return run_tool(
+            "equation_of_state_workflow",
+            equation_of_state_workflow,
+            input_filepath=input_filepath,
+            calculator_name=calculator_name,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def vacancy_formation_workflow(
+        input_filepath: str,
+        calculator_name: str = DEFAULT_CALCULATOR_NAME,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Compute vacancy formation energy."""
+        return run_tool(
+            "vacancy_formation_workflow",
+            vacancy_formation_workflow,
+            input_filepath=input_filepath,
+            calculator_name=calculator_name,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def add_adsorbate_workflow(
+        input_filepath: str,
+        adsorbate: str,
+        height: float = 2.0,
+        calculator_name: str = DEFAULT_CALCULATOR_NAME,
+        input_format: Optional[str] = None,
+        output_filepath: str = "adsorbate.extxyz",
+    ) -> Dict:
+        """Add an adsorbate to a surface and optionally relax."""
+        return run_tool(
+            "add_adsorbate_workflow",
+            add_adsorbate_workflow,
+            input_filepath=input_filepath,
+            adsorbate=adsorbate,
+            height=height,
+            calculator_name=calculator_name,
+            input_format=input_format,
+            output_filepath=output_filepath,
+        )
+
+    @mcp.tool()
+    async def convert_structure_workflow(
+        input_filepath: str,
+        output_filepath: str,
+        input_format: Optional[str] = None,
+        output_format: Optional[str] = None,
+    ) -> Dict:
+        """Convert a structure file between formats."""
+        return run_tool(
+            "convert_structure_workflow",
+            convert_structure_workflow,
+            input_filepath=input_filepath,
+            output_filepath=output_filepath,
+            input_format=input_format,
+            output_format=output_format,
+        )
+
+    @mcp.tool()
+    async def standardize_cell_workflow(
+        input_filepath: str,
+        output_filepath: str = "standardized.extxyz",
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Standardize the unit cell of a structure."""
+        return run_tool(
+            "standardize_cell_workflow",
+            standardize_cell_workflow,
+            input_filepath=input_filepath,
+            output_filepath=output_filepath,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def fit_lj_and_save(
+        input_filepath: str,
+        output_filepath: str = "lj_fit.json",
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Fit a Lennard-Jones potential to a structure and save parameters."""
+        return run_tool(
+            "fit_lj_and_save",
+            fit_lj_and_save,
+            input_filepath=input_filepath,
+            output_filepath=output_filepath,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def fit_morse_and_save(
+        input_filepath: str,
+        output_filepath: str = "morse_fit.json",
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Fit a Morse potential to a structure and save parameters."""
+        return run_tool(
+            "fit_morse_and_save",
+            fit_morse_and_save,
+            input_filepath=input_filepath,
+            output_filepath=output_filepath,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def fit_buckingham_and_save(
+        input_filepath: str,
+        output_filepath: str = "buckingham_fit.json",
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Fit a Buckingham potential to a structure and save parameters."""
+        return run_tool(
+            "fit_buckingham_and_save",
+            fit_buckingham_and_save,
+            input_filepath=input_filepath,
+            output_filepath=output_filepath,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def batch_single_point(
+        filepaths: List[str],
+        calculator_name: str = DEFAULT_CALCULATOR_NAME,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Run single-point calculations on a batch of structures."""
+        return run_tool(
+            "batch_single_point",
+            batch_single_point,
+            filepaths=filepaths,
+            calculator_name=calculator_name,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def batch_optimize(
+        filepaths: List[str],
+        calculator_name: str = DEFAULT_CALCULATOR_NAME,
+        max_steps: int = 50,
+        fmax: float = 0.1,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Optimize a batch of structures."""
+        return run_tool(
+            "batch_optimize",
+            batch_optimize,
+            filepaths=filepaths,
+            calculator_name=calculator_name,
+            max_steps=max_steps,
+            fmax=fmax,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def coordination_analysis(
+        filepath: str,
+        cutoff: Optional[float] = None,
+        format: Optional[str] = None,
+    ) -> Dict:
+        """Analyze coordination numbers in a structure."""
+        return run_tool(
+            "coordination_analysis",
+            coordination_analysis,
+            filepath=filepath,
+            cutoff=cutoff,
+            format=format,
+        )
+
+    @mcp.tool()
+    async def structure_rmsd(
+        filepath1: str,
+        filepath2: str,
+        format1: Optional[str] = None,
+        format2: Optional[str] = None,
+    ) -> Dict:
+        """Compute RMSD between two structures."""
+        return run_tool(
+            "structure_rmsd",
+            structure_rmsd,
+            filepath1=filepath1,
+            filepath2=filepath2,
+            format1=format1,
+            format2=format2,
+        )
+
+    @mcp.tool()
+    async def export_lammps_data(
+        input_filepath: str,
+        output_filepath: str,
+        input_format: Optional[str] = None,
+    ) -> Dict:
+        """Export a structure to LAMMPS data format."""
+        return run_tool(
+            "export_lammps_data",
+            export_lammps_data,
+            input_filepath=input_filepath,
+            output_filepath=output_filepath,
+            input_format=input_format,
+        )
+
+    @mcp.tool()
+    async def list_catalog_entries() -> Dict:
+        """List registered catalog entries."""
+        return run_tool("list_catalog_entries", list_catalog_entries)
+
+    @mcp.tool()
+    async def list_registered_calculators() -> Dict:
+        """List calculators registered from files."""
+        return run_tool("list_registered_calculators", list_registered)
+
+    _REGISTERED = True
+
+    @mcp.tool()
+    async def describe_calculator_status_workflow() -> Dict:
+        """Report which calculators are importable on this host (emt, lj, morse, kim, orb, nequix, xnn)."""
+        from mcp_atomictoolkit.calculators import describe_calculator_status
+        return describe_calculator_status()
+
