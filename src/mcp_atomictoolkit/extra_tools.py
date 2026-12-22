@@ -93,6 +93,39 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
 
 
     @mcp.tool()
+
+    async def get_agent_guidance() -> Dict:
+        """Return self-contained setup and operating instructions for agents.
+
+        Always call this (or list_workspace_capabilities_workflow) first.
+        Returns connection methods, mandatory first steps, preferred tool order,
+        artifact rules, and error-handling guidance.
+        """
+        return {
+            "status": "ok",
+            "guidance": {
+                "mandatory_first_call": "list_workspace_capabilities_workflow",
+                "preferred_order": [
+                    "list_workspace_capabilities_workflow",
+                    "build_structure_workflow or import_structure_workflow",
+                    "manipulate_structure_workflow / analyze_structure_workflow",
+                    "optimize_structure_workflow / single_point_workflow",
+                    "run_md_workflow or submit_md_job + get_job",
+                    "analyze_trajectory_workflow / autocorrelation_workflow"
+                ],
+                "artifact_rules": "Use download_url fields. Do not request binary content in the tool result.",
+                "error_rules": "Follow the hints list and next_action. Adjust arguments and retry the same tool.",
+                "calculator_preference": "Prefer calculator_name='auto'",
+                "long_jobs": "Prefer submit_*_job tools for MD/NEB/phonons, then poll with get_job.",
+                "connection_methods": {
+                    "demo_http": "https://mcp-atomictoolkit-zlf0.onrender.com/mcp",
+                    "docker": "docker run -p 8000:8000 ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest",
+                    "local_stdio": "python -m mcp_atomictoolkit.mcp_server"
+                }
+            },
+            "readme_section": "See ## For Agents in the repository README for copy-paste client configs."
+        }
+
     async def list_skills() -> Dict:
         """List available SKILL.md tutorials for agent-friendly workflows."""
         from pathlib import Path
@@ -105,6 +138,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
                     "path": str(skill_path.relative_to(skills_dir.parent))
                 })
         return {"skills": skills, "count": len(skills)}
+
 
     @mcp.tool()
     async def list_discovery_calculators_workflow() -> Dict:
