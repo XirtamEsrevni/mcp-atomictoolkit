@@ -134,6 +134,18 @@ The viewer parses the tool result JSON, finds the appropriate artifact `download
 
 ---
 
+## 🧠 Skills Framework (inspired by AtomisticSkills)
+
+This repository now includes a `skills/` directory that adapts the hierarchical **Workflows → Skills → Tools** pattern from [learningmatter-mit/AtomisticSkills](https://github.com/learningmatter-mit/AtomisticSkills).
+
+- **Tools**: The existing FastMCP tools in this server.
+- **Skills**: Self-contained `SKILL.md` tutorials under `skills/` that guide agents on composing those tools for research tasks (structure building, MD + analysis, etc.).
+- Agents scan frontmatter, follow instructions, and use artifact download URLs for file-based workflows.
+
+See [`skills/README.md`](skills/README.md) for the list and usage. Additional skills can be adapted from the upstream AtomisticSkills collection.
+
+---
+
 ## ⚡ Quick Start
 
 ### 1) Requirements
@@ -211,6 +223,30 @@ Main MCP tools exposed by the server:
 - `autocorrelation_workflow`
 - plus job tools, fits, phonons, catalog, etc.
 
+**Background jobs**
+- `submit_md_job` / `get_job` / `list_jobs` / `cancel_job`
+- `submit_neb_job`
+- `submit_phonon_job` / `submit_phonon_bands_job` (ASE finite-displacement)
+- `submit_phonopy_job` / `submit_phonopy_bands_job` (phonopy DOS / bands + thermal; requires phonopy, disabled on Render)
+- `list_xnn_models_workflow` — lists available MolSSI xnn foundation models (requires optional `[xnn]` extra)
+- `describe_calculator_status_workflow` — probes emt / lj / morse / kim / orb / nequix / xnn and reports which are importable on this host
+
+**Recipes & analysis**
+- `equation_of_state_workflow`
+- `vacancy_formation_workflow`
+- `surface_energy_workflow`
+- `add_adsorbate_workflow`
+- `convert_structure_workflow` / `standardize_cell_workflow`
+- `fit_lj_and_save` / `fit_morse_and_save` / `fit_buckingham_and_save`
+- `batch_single_point` / `batch_optimize`
+- `coordination_analysis` / `structure_rmsd`
+- `export_lammps_data`
+- `list_catalog_entries` / `list_registered_calculators`
+
+Legacy aliases are also registered: `build_structure`, `read_structure_file`, `write_structure_file`, `optimize_with_mlip`.
+
+Call `list_workspace_capabilities_workflow` first from an agent. It reports which calculators imported, EMT element support, integrators, structure types, and edit operations.
+
 See `src/mcp_atomictoolkit/mcp_server.py` and `extra_tools.py` for the full set.
 
 ---
@@ -245,16 +281,22 @@ Pre-built images on GHCR: `ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest` and `
 ```
 src/mcp_atomictoolkit/
   mcp_server.py          # FastMCP tool definitions
-  extra_tools.py         # additional tools + registration
-  http_app.py            # Starlette/FastMCP HTTP app
-  workflows/             # high-level workflow implementations
-  analysis/              # RDF, MSD, VACF, etc.
-  calculators.py         # calculator selection / registry
-  artifact_store.py      # downloadable artifact helpers
-  jobs.py                # background job store
-  ...
-docs/
-tests/
+  mcp_server.py          # FastMCP tool definitions
+  extra_tools.py         # Registration of recipe / job / analysis tools
+  http_app.py            # Starlette app + routing/endpoints
+  ui_apps.py             # MCP Apps interactive structure/trajectory viewer
+  workflows/core.py      # High-level workflow orchestration
+  workflows/phonopy_job.py  # Phonopy DOS + bands/thermal
+  analysis/              # Structure/trajectory/VACF analysis logic
+  structure_operations.py
+  optimizers.py
+  md_runner.py
+  artifact_store.py      # Download artifact registration + URLs
+skills/                  # Adapted AtomisticSkills-style tutorials (SKILL.md)
+  README.md
+  general-atomictoolkit-setup/
+  mat-structure-workflow/
+  mat-md-analysis/
 ```
 
 ---
