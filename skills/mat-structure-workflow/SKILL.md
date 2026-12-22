@@ -15,7 +15,7 @@ Create or load a structure, apply edits/defects, and compute basic properties (R
 
 1. **Build a structure** (or import):
    - Call `build_structure_workflow` with `structure_type` (`bulk`, `surface`, `molecule`, `supercell`, `amorphous`, `liquid`, `bicrystal`, `polycrystal`), `formula` or `element`, lattice parameters, etc.
-   - Or `import_structure_workflow` with `structure_text` (xyz/cif/POSCAR) and `format`.
+   - Or `import_structure_workflow` with `contents` (xyz/cif/POSCAR text) and `input_format`.
 
 2. **Manipulate**:
    - Call `manipulate_structure_workflow` with `operation` (`rotate`, `translate`, `strain`, `supercell`, `wrap`, `vacancy`, `substitute`, `interstitial`) and appropriate `operation_kwargs`.
