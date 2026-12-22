@@ -1,20 +1,33 @@
 ---
 name: mat-structure-workflow
-description: Build, import, manipulate, and analyze atomic structures
+description: Build, import, edit, and analyze atomic structures using MCP Atomic Toolkit tools.
+metadata:
+  category: [materials]
+  venv: []
 ---
 
-# Material Structure Workflow
+# Structure Building & Analysis
 
-## Build a structure
-Use `build_structure_workflow` with formula (e.g. "Cu"), structure_type="bulk", crystal_system="fcc".
+## Goal
+Create or load a structure, apply edits/defects, and compute basic properties (RDF, coordination, etc.).
 
-## Import
-Use `import_structure_workflow` with text content in xyz/cif/POSCAR.
+## Instructions
 
-## Manipulate
-Use `manipulate_structure_workflow` for rotate, translate, strain, supercell, vacancy, substitute, interstitial.
+1. **Build a structure** (or import):
+   - Call `build_structure_workflow` with `structure_type` (`bulk`, `surface`, `molecule`, `supercell`, `amorphous`, `liquid`, `bicrystal`, `polycrystal`), `formula` or `element`, lattice parameters, etc.
+   - Or `import_structure_workflow` with `contents` (xyz/cif/POSCAR text) and `input_format`.
 
-## Analyze
-Use `analyze_structure_workflow` for RDF, coordination, etc.
+2. **Manipulate**:
+   - Call `manipulate_structure_workflow` with `operation` (`rotate`, `translate`, `strain`, `supercell`, `wrap`, `vacancy`, `substitute`, `interstitial`) and appropriate `operation_kwargs`.
 
-All produce downloadable artifacts and interactive 3D viewers.
+3. **Analyze**:
+   - Call `analyze_structure_workflow` for RDF, coordination numbers, etc.
+   - Or `write_structure_workflow` to export to xyz/cif/poscar.
+
+4. **Optimize if needed**:
+   - Call `optimize_structure_workflow` (or `relax_and_md_workflow` for chained MD).
+
+## Tool Notes
+- All responses include artifact metadata and download URLs.
+- Calculator auto-selection: kim → orb → nequix → EMT (Al/Cu/Ag/Au/Ni/Pd/Pt).
+- Constraints supported in optimization (`fixed_atoms`, `fixed_bonds`, `fixed_cell`).
