@@ -82,6 +82,18 @@ The viewer parses the tool result JSON, finds the appropriate artifact `download
 
 ---
 
+## 🧠 Skills Framework (inspired by AtomisticSkills)
+
+This repository now includes a `skills/` directory that adapts the hierarchical **Workflows → Skills → Tools** pattern from [learningmatter-mit/AtomisticSkills](https://github.com/learningmatter-mit/AtomisticSkills).
+
+- **Tools**: The existing FastMCP tools in this server.
+- **Skills**: Self-contained `SKILL.md` tutorials under `skills/` that guide agents on composing those tools for research tasks (structure building, MD + analysis, etc.).
+- Agents scan frontmatter, follow instructions, and use artifact download URLs for file-based workflows.
+
+See [`skills/README.md`](skills/README.md) for the list and usage. Additional skills can be adapted from the upstream AtomisticSkills collection.
+
+---
+
 ## ⚡ Quick Start
 
 ### 1) Requirements
@@ -186,7 +198,6 @@ Main MCP tools exposed by the server:
 - `list_xnn_models_workflow` — lists available MolSSI xnn foundation models (requires optional `[xnn]` extra)
 - `describe_calculator_status_workflow` — probes emt / lj / morse / kim / orb / nequix / xnn and reports which are importable on this host
 
-
 **Recipes & analysis**
 - `equation_of_state_workflow`
 - `vacancy_formation_workflow`
@@ -277,6 +288,11 @@ src/mcp_atomictoolkit/
   optimizers.py
   md_runner.py
   artifact_store.py      # Download artifact registration + URLs
+skills/                  # Adapted AtomisticSkills-style tutorials (SKILL.md)
+  README.md
+  general-atomictoolkit-setup/
+  mat-structure-workflow/
+  mat-md-analysis/
 ```
 
 ---
