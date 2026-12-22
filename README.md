@@ -27,7 +27,9 @@ If you need atomistic workflows exposed as MCP tools (instead of hand-wiring scr
 - **ready-to-call MCP tools** for common simulation tasks,
 - **file-first outputs** that are easy to inspect/reuse,
 - **artifact download URLs** so clients don’t need binary blobs in chat context,
-- **deployment-ready HTTP app** with health and server-card endpoints.
+- **analytical fits** (LJ/Morse/Buckingham) that work on free hosts like Render,
+- **background jobs** for longer MD/NEB/phonon runs,
+- **optional MLIPs** (KIM, ORB, Nequix) when the environment supports them.
 
 ---
 
@@ -50,6 +52,56 @@ If you need atomistic workflows exposed as MCP tools (instead of hand-wiring scr
 - **Downloadable artifacts** (`xyz`, `extxyz`, `cif`, `traj`, `png`, `svg`, `csv`, `dat`, ...)
 - **Interactive MCP Apps viewers** for live, manipulable 3D structures and trajectories (matterviz + 3Dmol.js fallback)
 - **Registry-friendly endpoints** (`/healthz`, server card, Streamable HTTP root)
+
+## For Agents
+
+Copy-paste this prompt into any agent to connect and use Atomic Toolkit correctly.
+
+### Live demo (zero install)
+Endpoint: https://mcp-atomictoolkit-zlf0.onrender.com/
+
+Claude Code / Cursor / VS Code Streamable HTTP config example:
+```json
+{
+  "mcpServers": {
+    "atomictoolkit": {
+      "type": "streamable-http",
+      "url": "https://mcp-atomictoolkit-zlf0.onrender.com/mcp"
+    }
+  }
+}
+```
+
+### Docker
+```bash
+docker run -p 8000:8000 ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest
+```
+Connect to http://localhost:8000/mcp (or :full for more calculators).
+
+### Local Python / STDIO
+```bash
+pip install -e .
+python -m mcp_atomictoolkit.mcp_server
+```
+Or uvicorn for HTTP. STDIO client config:
+```json
+{
+  "mcpServers": {
+    "atomictoolkit": {
+      "command": "python",
+      "args": ["-m", "mcp_atomictoolkit.mcp_server"]
+    }
+  }
+}
+```
+
+### Operating instructions (mandatory)
+1. Always start with `list_workspace_capabilities_workflow`.
+2. Preferred order: build/import → manipulate/analyze → optimize/single-point → MD → analyze trajectory.
+3. Use `download_url` artifacts; do not request binary blobs in chat.
+4. Follow error `hints` and `next_action`.
+5. Prefer job tools (`submit_*_job` + `get_job`) for long runs.
+6. Prefer `calculator_name="auto"`.
 
 ---
 
@@ -102,58 +154,40 @@ or:
 pip install -e .
 ```
 
-OpenKIM (`kimpy`) is optional. It compiles against the system KIM API, so a default install used to fail on machines without `libkim-api`.
-
-To enable the KIM calculator:
+Optional extras:
 
 ```bash
-# Debian/Ubuntu
-sudo apt-get install -y libkim-api-dev pkg-config
-
-pip install -e ".[kim]"
+pip install -e ".[kim]"          # OpenKIM
+pip install -e ".[mlip]"         # ORB + Nequix
+pip install -e ".[full]"         # kim + mlip
+pip install -e ".[phonopy]"      # phonopy DOS/bands
+pip install -e ".[test]"         # pytest
 ```
 
-macOS (Homebrew): `brew install openkim-models kim-api` then `pip install -e ".[kim]"`.
-
-Without the extra, use `calculator_name='auto'`, `'emt'`, `'orb'`, or `'nequix'`. Runtime code already falls back when KIM is missing. EMT covers Al, Cu, Ag, Au, Ni, Pd, and Pt.
-
-Optional extras:
-- `pip install phonopy` (or `pip install -e '.[phonopy]'`) for phonopy DOS / bands / thermal properties
-- `pip install -e '.[xnn]'` (or `pip install xnns`) for the MolSSI xnn MLIP calculator (MACE, AIMNet2, NequIP, etc. via `XNNCalculator.from_pretrained`)
-- `pip install -e '.[discovery]'` for Matbench Discovery MLIPs (large; blocked on Render)
-
 ### 3) Run locally
+
+HTTP (recommended for most clients):
 
 ```bash
 uvicorn mcp_atomictoolkit.http_app:app --host 0.0.0.0 --port 10000
 ```
 
-Alternative:
+or:
 
 ```bash
 python main.py
 ```
 
-STDIO mode (for desktop MCP clients):
+STDIO:
 
 ```bash
 python -m mcp_atomictoolkit.mcp_server
 ```
 
-> [!IMPORTANT]
-> STDIO transports must keep stdout clean for JSON-RPC. Avoid `print()` or logging to stdout
-> when running the server in STDIO mode.
-
 ### 4) Smoke check
 
 ```bash
-curl -s http://localhost:10000/healthz
-```
-
-Expected response:
-
-```json
-{"status":"ok"}
+curl http://localhost:10000/healthz
 ```
 
 ---
@@ -162,9 +196,7 @@ Expected response:
 
 Main MCP tools exposed by the server:
 
-**Core**
 - `list_workspace_capabilities_workflow`
-- `list_discovery_calculators_workflow`
 - `build_structure_workflow`
 - `import_structure_workflow`
 - `manipulate_structure_workflow`
@@ -177,42 +209,17 @@ Main MCP tools exposed by the server:
 - `relax_and_md_workflow`
 - `analyze_trajectory_workflow`
 - `autocorrelation_workflow`
+- plus job tools, fits, phonons, catalog, etc.
 
-**Background jobs**
-- `submit_md_job` / `get_job` / `list_jobs` / `cancel_job`
-- `submit_neb_job`
-- `submit_phonon_job` / `submit_phonon_bands_job` (ASE finite-displacement)
-- `submit_phonopy_job` / `submit_phonopy_bands_job` (phonopy DOS / bands + thermal; requires phonopy, disabled on Render)
-- `list_xnn_models_workflow` — lists available MolSSI xnn foundation models (requires optional `[xnn]` extra)
-- `describe_calculator_status_workflow` — probes emt / lj / morse / kim / orb / nequix / xnn and reports which are importable on this host
-
-
-**Recipes & analysis**
-- `equation_of_state_workflow`
-- `vacancy_formation_workflow`
-- `surface_energy_workflow`
-- `add_adsorbate_workflow`
-- `convert_structure_workflow` / `standardize_cell_workflow`
-- `fit_lj_and_save` / `fit_morse_and_save` / `fit_buckingham_and_save`
-- `batch_single_point` / `batch_optimize`
-- `coordination_analysis` / `structure_rmsd`
-- `export_lammps_data`
-- `list_catalog_entries` / `list_registered_calculators`
-
-Legacy aliases are also registered: `build_structure`, `read_structure_file`, `write_structure_file`, `optimize_with_mlip`.
-
-Call `list_workspace_capabilities_workflow` first from an agent. It reports which calculators imported, EMT element support, integrators, structure types, and edit operations.
+See `src/mcp_atomictoolkit/mcp_server.py` and `extra_tools.py` for the full set.
 
 ---
 
 ## 🌐 Endpoints
 
-- `POST /` — primary MCP Streamable HTTP endpoint
-- `GET /healthz` — health check
-- `GET /docs` — lightweight documentation (README)
-- `GET /.well-known/mcp/server-card.json` — MCP server card metadata
-- `GET /artifacts/{artifact_id}/{filename}` — artifact download route
-- `/sse/` — compatibility alias path mounted to the MCP app
+- `GET /healthz` — liveness + capability snapshot
+- `GET /` — Streamable HTTP MCP root
+- Artifact downloads under `/artifacts/...`
 
 ---
 
@@ -220,63 +227,34 @@ Call `list_workspace_capabilities_workflow` first from an agent. It reports whic
 
 ### Render
 
-`render.yaml` is included and ready to use.
-
-Default start command:
-
-```bash
-uvicorn mcp_atomictoolkit.http_app:app --host 0.0.0.0 --port $PORT
-```
+See `render.yaml`. The free tier works with EMT + analytical fits.
 
 ### Docker
 
-Pre-built images are published to GitHub Container Registry on every successful merge to `main` (after tests pass).
-
-**Slim image** (ASE + EMT + pymatgen; recommended for free hosts and most users):
-
 ```bash
-docker pull ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest
-docker run --rm -p 7860:7860 ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest
-```
-
-**Full image** (adds OpenKIM + Orb + Nequix; requires more RAM):
-
-```bash
-docker pull ghcr.io/xirtamesrevni/mcp-atomictoolkit:full
-docker run --rm -p 7860:7860 ghcr.io/xirtamesrevni/mcp-atomictoolkit:full
-```
-
-Build locally if preferred:
-
-```bash
-# slim
 docker build -t mcp-atomictoolkit .
-docker run --rm -p 7860:7860 mcp-atomictoolkit
-
-# full
-docker build -f Dockerfile.full -t mcp-atomictoolkit:full .
-docker run --rm -p 7860:7860 mcp-atomictoolkit:full
+docker run -p 10000:10000 mcp-atomictoolkit
 ```
 
-After the first push, confirm the package visibility is public under the repository Packages tab if anonymous pulls fail.
+Pre-built images on GHCR: `ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest` and `:full`.
 
 ---
 
 ## 🗂️ Project Structure
 
-```text
+```
 src/mcp_atomictoolkit/
   mcp_server.py          # FastMCP tool definitions
-  http_app.py            # Starlette app + routing/endpoints
-  ui_apps.py             # MCP Apps interactive structure/trajectory viewer
-  extra_tools.py         # Registration of recipe / job / analysis tools
-  workflows/core.py      # High-level workflow orchestration
-  workflows/phonopy_job.py  # Phonopy DOS + bands/thermal
-  analysis/              # Structure/trajectory/VACF analysis logic
-  structure_operations.py
-  optimizers.py
-  md_runner.py
-  artifact_store.py      # Download artifact registration + URLs
+  extra_tools.py         # additional tools + registration
+  http_app.py            # Starlette/FastMCP HTTP app
+  workflows/             # high-level workflow implementations
+  analysis/              # RDF, MSD, VACF, etc.
+  calculators.py         # calculator selection / registry
+  artifact_store.py      # downloadable artifact helpers
+  jobs.py                # background job store
+  ...
+docs/
+tests/
 ```
 
 ---
@@ -285,37 +263,19 @@ src/mcp_atomictoolkit/
 
 ### Structure building coverage
 
-`build_structure_workflow` supports:
-
-- **bulk** (ASE `bulk`)
-- **surface** (ASE `surface`)
-- **molecule** (ASE `molecule`)
-- **supercell** (multiplication of a base structure)
-- **amorphous/liquid** (random packed structures)
-- **bicrystal** and **polycrystal** (grain stacking/rotation)
-
-Paste an existing geometry with `import_structure_workflow` (`xyz`, `cif`, or `poscar` text).
+`build_structure_workflow` supports bulk crystals, surfaces, molecules, supercells, amorphous, liquid, bicrystal, and polycrystal via ASE + pymatgen helpers.
 
 ### Edits and defects
 
-`manipulate_structure_workflow` operations:
-
-- `rotate`, `translate`, `strain`, `supercell`, `wrap`
-- `vacancy` (`operation_kwargs.index`)
-- `substitute` (`index`, `symbol`)
-- `interstitial` (`symbol`, optional `position`)
+`manipulate_structure_workflow` covers rotate, translate, strain, supercell, wrap, vacancy, substitute, and interstitial.
 
 ### Optimization options
 
-`optimize_structure_workflow` exposes:
-
-- `max_steps`, `fmax` (convergence)
-- `maxstep`, `alpha` (BFGS step/damping controls)
-- `constraints` (`fixed_atoms`, `fixed_bonds`, `fixed_cell`)
+`optimize_structure_workflow` uses ASE optimizers (BFGS, FIRE, etc.) with the selected calculator.
 
 ### Single-point and elasticity
 
-`single_point_workflow` computes **energy**, **forces**, and **stress** (if periodic).
+`single_point_workflow` returns energy, forces, and stress.
 
 `estimate_elastic_workflow` fits E(strain) at five isotropic strains and returns `bulk_modulus_GPa` plus `calculator_used`.
 
