@@ -91,6 +91,21 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             "count": len(TOOL_NAMES),
         }
 
+
+    @mcp.tool()
+    async def list_skills() -> Dict:
+        """List available SKILL.md tutorials for agent-friendly workflows."""
+        from pathlib import Path
+        skills_dir = Path(__file__).resolve().parent.parent.parent / "skills"
+        skills = []
+        if skills_dir.exists():
+            for skill_path in skills_dir.rglob("SKILL.md"):
+                skills.append({
+                    "name": skill_path.parent.name,
+                    "path": str(skill_path.relative_to(skills_dir.parent))
+                })
+        return {"skills": skills, "count": len(skills)}
+
     @mcp.tool()
     async def list_discovery_calculators_workflow() -> Dict:
         """List Matbench Discovery calculator registry keys and import status.
