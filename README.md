@@ -281,7 +281,6 @@ Pre-built images on GHCR: `ghcr.io/xirtamesrevni/mcp-atomictoolkit:latest` and `
 ```
 src/mcp_atomictoolkit/
   mcp_server.py          # FastMCP tool definitions
-  mcp_server.py          # FastMCP tool definitions
   extra_tools.py         # Registration of recipe / job / analysis tools
   http_app.py            # Starlette app + routing/endpoints
   ui_apps.py             # MCP Apps interactive structure/trajectory viewer
