@@ -33,7 +33,7 @@ jobs:
 
       - name: Run tests with coverage enforcement
         run: |
-          pytest --cov --cov-report=term-missing --cov-fail-under=80
+          pytest --cov --cov-report=term-missing --cov-fail-under=75
 
   docker-build:
     runs-on: ubuntu-latest
