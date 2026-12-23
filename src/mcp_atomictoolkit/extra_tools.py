@@ -269,6 +269,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         }
 
     @mcp.tool(output_schema=None)
+    async def submit_md_job(
         input_filepath: str,
         input_format: Optional[str] = None,
         output_trajectory_filepath: str = "md.extxyz",
