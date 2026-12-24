@@ -261,6 +261,9 @@ See `src/mcp_atomictoolkit/mcp_server.py` and `extra_tools.py` for the full set.
 
 ## 📦 Deployment
 
+See also: [docs/compute.md](docs/compute.md), [docs/storage.md](docs/storage.md), [docs/datasets.md](docs/datasets.md), [docs/fitting.md](docs/fitting.md).
+
+
 ### Render
 
 See `render.yaml`. The free tier works with EMT + analytical fits.
