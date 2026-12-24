@@ -28,3 +28,7 @@ All fits use `workflows/fit_provenance.py`. The output JSON contains both parame
 ## Related
 - Dataset generation: `docs/datasets.md` and `generate_lattice_scan_dataset`
 - Skills: `skills/fitting-analytical/SKILL.md`
+
+
+## Residuals
+`fit_simple_ridge` now writes a residual scatter plot (`*_residuals.png`) next to the JSON when matplotlib is available.
