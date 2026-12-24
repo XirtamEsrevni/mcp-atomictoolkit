@@ -1,11 +1,16 @@
 # MCP Apps Viewers
 
-Structure and trajectory tools attach an interactive viewer (matterviz preferred, 3Dmol.js fallback).
+When the client supports MCP Apps, tools that produce structures, trajectories, or plots attach a single gallery app.
 
-## Enhancements
-- Metadata bar shows energy (when present in the tool result), force-vector count, and frame count.
-- Trajectory loads are labeled; structure loads show a single frame.
-- CSP `connect_domains` and CORS on the artifact endpoint keep fetches working from the sandboxed iframe.
+## Gallery
+- Tab bar built from every artifact in the tool result.
+- Structures and trajectories render in 3D (matterviz, 3Dmol.js fallback).
+- Plots (thermo, MSD, RDF, VACF, and any PNG/SVG) render as images.
+- Dual-view toggle places a plot beside the 3D view.
+- Downloads tab lists direct links.
+- Metadata bar shows energy/value, force count, and frames when present.
+
+CSP `connect_domains` and CORS on the artifact endpoint keep fetches working from the sandboxed iframe.
 
 ## Related
 - `src/mcp_atomictoolkit/ui_apps.py`
