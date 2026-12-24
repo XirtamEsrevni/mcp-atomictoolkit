@@ -770,6 +770,25 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             ],
         }
 
+
+    @mcp.tool()
+    async def generate_dataset_from_trajectory(
+        trajectory_path: str,
+        stride: int = 10,
+        max_frames: int = 20,
+        calculator_name: str = "auto",
+        relabel: bool = True,
+        output_dir: str = "datasets/from_traj",
+        name: str = "from_traj",
+    ) -> Dict:
+        """Sample frames from an MD trajectory, optionally re-label, and write a dataset manifest."""
+        from mcp_atomictoolkit.workflows.dataset_gen import generate_dataset_from_trajectory as _gen
+        return await asyncio.to_thread(
+            run_tool, "generate_dataset_from_trajectory", _gen,
+            trajectory_path=trajectory_path, stride=stride, max_frames=max_frames,
+            calculator_name=calculator_name, relabel=relabel, output_dir=output_dir, name=name,
+        )
+
     _REGISTERED = True
 
     @mcp.tool()

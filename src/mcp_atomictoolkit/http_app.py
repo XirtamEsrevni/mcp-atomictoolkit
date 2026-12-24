@@ -179,6 +179,7 @@ TOOL_NAMES = [
     "submit_phonopy_job",
     "submit_phonopy_bands_job",
     "generate_lattice_scan_dataset",
+    "generate_dataset_from_trajectory",
     "generate_strained_dataset",
     "generate_vacancy_dataset",
     "curate_dataset",
