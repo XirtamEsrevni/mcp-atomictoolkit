@@ -16,6 +16,7 @@ from ase.io import read
 from ase.calculators.lj import LennardJones
 
 from mcp_atomictoolkit.calculator_registry import register_calculator
+from mcp_atomictoolkit.workflows.fit_provenance import build_fit_provenance, save_fit_with_provenance
 
 
 def _lj_energy(atoms_list: List, epsilon: float, sigma: float, rc: float) -> np.ndarray:
@@ -120,15 +121,22 @@ def fit_lj_and_save(
     name: str = "fitted_lj",
     **kwargs,
 ) -> Dict:
-    """Fit and also write the parameters to a JSON artifact."""
+    """Fit and also write the parameters to a JSON artifact with provenance."""
     result = fit_lj_from_structures(
         input_paths=input_paths,
         reference_energies=reference_energies,
         name=name,
         **kwargs,
     )
-    path = Path(output_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(result, indent=2), encoding="utf-8")
-    result["artifact"] = str(path)
+    # Attach provenance for the first input (representative).
+    prov = build_fit_provenance(
+        method="lj_grid_nelder",
+        input_filepath=input_paths[0] if input_paths else "",
+        parameters={"epsilon": result["epsilon_eV"], "sigma": result["sigma_Angstrom"], "rc": result["rc_Angstrom"]},
+        notes=f"n_structures={result['n_structures']}, rmse={result['rmse_eV']:.4f}",
+    )
+    result["provenance"] = prov
+    # Save both parameters and provenance.
+    save_fit_with_provenance(result, prov, output_path)
+    result["artifact"] = str(Path(output_path).absolute())
     return result
