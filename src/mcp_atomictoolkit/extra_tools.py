@@ -82,6 +82,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             "cancel_job": "Cancel a running background job.",
             "list_catalog_entries": "List saved potential or structure catalog entries.",
             "list_registered_calculators": "List calculators registered in the local registry.",
+            "get_agent_guidance": "Return self-contained setup and operating instructions for agents.",
+            "list_skills": "List available SKILL.md tutorials for agent-friendly workflows.",
         }
         return {
             "tools": [
@@ -126,6 +128,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             "readme_section": "See ## For Agents in the repository README for copy-paste client configs."
         }
 
+    @mcp.tool()
     async def list_skills() -> Dict:
         """List available SKILL.md tutorials for agent-friendly workflows."""
         from pathlib import Path
