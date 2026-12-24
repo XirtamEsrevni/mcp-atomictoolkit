@@ -23,6 +23,8 @@ All tools are available on the single FastMCP server (HTTP or STDIO). No separat
 - `general-atomictoolkit-setup`: Server startup, health check, capability listing.
 - `mat-structure-workflow`: Build, import, manipulate, and analyze structures.
 - `mat-md-analysis`: Relaxation, MD, trajectory analysis, diffusion, VACF.
+- `fitting-analytical`: Fit LJ / Morse / Buckingham potentials and register them.
+- `durable-jobs`: Submit, poll, and reconnect to long-running jobs with provenance.
 
 More skills can be added by adapting additional AtomisticSkills entries to use the tools in `src/mcp_atomictoolkit/mcp_server.py` and `workflows/`.
 
