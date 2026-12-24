@@ -107,3 +107,159 @@ def assess_dataset(manifest_path: str) -> Dict[str, Any]:
         "energy_span": max(energies) - min(energies),
         "manifest": str(path.absolute()),
     }
+
+
+def generate_strained_dataset(
+    formula: str = "Cu",
+    crystal_system: str = "fcc",
+    lattice_constant: float = 3.6,
+    strain_min: float = -0.02,
+    strain_max: float = 0.02,
+    n_points: int = 5,
+    calculator_name: str = "auto",
+    output_dir: str = "datasets/strained",
+    name: str = "strained",
+) -> Dict[str, Any]:
+    """Generate isotropically strained copies of a bulk structure and label them."""
+    from mcp_atomictoolkit.workflows.core import build_structure_workflow, manipulate_structure_workflow, single_point_workflow
+    from mcp_atomictoolkit.workflows.dataset_provenance import build_dataset_provenance, save_dataset_manifest
+
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    base = out / "base.extxyz"
+    build = build_structure_workflow(
+        formula=formula,
+        structure_type="bulk",
+        crystal_system=crystal_system,
+        lattice_constant=lattice_constant,
+        output_filepath=str(base),
+    )
+    if build.get("status") == "error":
+        return {"status": "error", "stage": "build", "detail": build}
+
+    step = (strain_max - strain_min) / max(1, n_points - 1)
+    structures = []
+    source_files = []
+    for i in range(n_points):
+        s = strain_min + i * step
+        fname = out / f"strain_{i:02d}_{s:+.4f}.extxyz"
+        manip = manipulate_structure_workflow(
+            input_filepath=str(base),
+            operation="strain",
+            strain=s,
+            output_filepath=str(fname),
+        )
+        if manip.get("status") == "error":
+            continue
+        sp = single_point_workflow(input_filepath=str(fname), calculator_name=calculator_name)
+        energy = None
+        if isinstance(sp, dict):
+            energy = sp.get("energy") or (sp.get("result") or {}).get("energy")
+        structures.append({"filepath": str(fname), "strain": s, "energy": energy})
+        source_files.append(str(fname))
+
+    prov = build_dataset_provenance(
+        name=name,
+        source_files=source_files,
+        calculator_name=calculator_name,
+        generation_params={
+            "formula": formula,
+            "strain_min": strain_min,
+            "strain_max": strain_max,
+            "n_points": n_points,
+        },
+        notes="isotropic strain scan",
+    )
+    manifest = out / "manifest.json"
+    save_dataset_manifest(structures, prov, str(manifest))
+    return {"status": "ok", "name": name, "n_structures": len(structures), "manifest": str(manifest), "structures": structures, "provenance": prov}
+
+
+def generate_vacancy_dataset(
+    formula: str = "Cu",
+    crystal_system: str = "fcc",
+    lattice_constant: float = 3.6,
+    supercell: int = 2,
+    calculator_name: str = "auto",
+    output_dir: str = "datasets/vacancy",
+    name: str = "vacancy",
+) -> Dict[str, Any]:
+    """Build a supercell, remove one atom (vacancy), and label both perfect and defective cells."""
+    from mcp_atomictoolkit.workflows.core import build_structure_workflow, manipulate_structure_workflow, single_point_workflow
+    from mcp_atomictoolkit.workflows.dataset_provenance import build_dataset_provenance, save_dataset_manifest
+
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    perfect = out / "perfect.extxyz"
+    build_structure_workflow(
+        formula=formula,
+        structure_type="bulk",
+        crystal_system=crystal_system,
+        lattice_constant=lattice_constant,
+        output_filepath=str(perfect),
+    )
+    # simple supercell via manipulate if supported; otherwise label the primitive
+    sc = out / "supercell.extxyz"
+    manipulate_structure_workflow(
+        input_filepath=str(perfect),
+        operation="supercell",
+        supercell=[supercell, supercell, supercell],
+        output_filepath=str(sc),
+    )
+    vac = out / "vacancy.extxyz"
+    manipulate_structure_workflow(
+        input_filepath=str(sc if sc.exists() else perfect),
+        operation="vacancy",
+        output_filepath=str(vac),
+    )
+
+    structures = []
+    source_files = []
+    for label, path in (("perfect", perfect), ("supercell", sc), ("vacancy", vac)):
+        if not path.exists():
+            continue
+        sp = single_point_workflow(input_filepath=str(path), calculator_name=calculator_name)
+        energy = sp.get("energy") if isinstance(sp, dict) else None
+        structures.append({"filepath": str(path), "label": label, "energy": energy})
+        source_files.append(str(path))
+
+    prov = build_dataset_provenance(
+        name=name,
+        source_files=source_files,
+        calculator_name=calculator_name,
+        generation_params={"formula": formula, "supercell": supercell},
+        notes="perfect + vacancy",
+    )
+    manifest = out / "manifest.json"
+    save_dataset_manifest(structures, prov, str(manifest))
+    return {"status": "ok", "name": name, "n_structures": len(structures), "manifest": str(manifest), "structures": structures, "provenance": prov}
+
+
+def curate_dataset(
+    manifest_path: str,
+    energy_min: float | None = None,
+    energy_max: float | None = None,
+    output_path: str = "datasets/curated/manifest.json",
+) -> Dict[str, Any]:
+    """Filter a dataset manifest by energy window and write a new version."""
+    import json
+    src = Path(manifest_path)
+    if not src.exists():
+        return {"status": "error", "message": "manifest not found"}
+    data = json.loads(src.read_text())
+    structures = data.get("structures") or []
+    kept = []
+    for s in structures:
+        e = s.get("energy")
+        if e is None:
+            continue
+        if energy_min is not None and e < energy_min:
+            continue
+        if energy_max is not None and e > energy_max:
+            continue
+        kept.append(s)
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"structures": kept, "parent_manifest": str(src.absolute()), "filter": {"energy_min": energy_min, "energy_max": energy_max}}
+    out.write_text(json.dumps(payload, indent=2))
+    return {"status": "ok", "n_kept": len(kept), "n_original": len(structures), "manifest": str(out.absolute())}
