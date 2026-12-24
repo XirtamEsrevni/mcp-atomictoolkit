@@ -86,7 +86,14 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
       <h1><span class="copper">⚛</span> Atomic Toolkit</h1>
       <div class="meta" id="meta">Waiting for structure…</div>
     </header>
-    <div id="viewer-container">
+    <div id="metadata-bar" style="padding:6px 10px;font-size:12px;color:#c5c8ce;background:#141416;border-bottom:1px solid #2a2a2e;">
+        <span id="meta-energy">Energy: —</span>
+        &nbsp;|&nbsp;
+        <span id="meta-forces">Forces: —</span>
+        &nbsp;|&nbsp;
+        <span id="meta-frames">Frames: —</span>
+      </div>
+      <div id="viewer-container">
       <div id="status">Loading viewer…</div>
     </div>
   </div>
@@ -166,6 +173,18 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
         const trajArt = artifacts.find(a => isTrajectory(a.download_url || "", a));
         const target = trajArt || structureArt;
         if (!target?.download_url) { setStatus("No structure or trajectory artifact found", true); return; }
+        try {
+          const result = toolResult || {};
+          const energy = result.energy ?? result.result?.energy ?? result.potential_energy;
+          const forces = result.forces ?? result.result?.forces;
+          const nframes = result.n_frames ?? result.frames ?? (traj ? "trajectory" : "1");
+          const elE = document.getElementById("meta-energy");
+          const elF = document.getElementById("meta-forces");
+          const elN = document.getElementById("meta-frames");
+          if (elE) elE.textContent = energy != null ? `Energy: ${Number(energy).toFixed(4)} eV` : "Energy: —";
+          if (elF) elF.textContent = Array.isArray(forces) ? `Forces: ${forces.length} vectors` : "Forces: —";
+          if (elN) elN.textContent = `Frames: ${nframes}`;
+        } catch (e) { /* non-fatal */ }
         const url = target.download_url;
         const traj = isTrajectory(url, target);
         setStatus(traj ? "Loading trajectory…" : "Loading structure…");
