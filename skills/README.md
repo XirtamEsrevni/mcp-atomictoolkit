@@ -26,6 +26,7 @@ All tools are available on the single FastMCP server (HTTP or STDIO). No separat
 - `fitting-analytical`: Fit LJ / Morse / Buckingham potentials and register them.
 - `durable-jobs`: Submit, poll, and reconnect to long-running jobs with provenance.
 - `dataset-generation`: Generate labeled structure datasets with provenance manifests.
+- `end-to-end-recipe`: Full loop — generate data, fit, validate, run MD.
 
 More skills can be added by adapting additional AtomisticSkills entries to use the tools in `src/mcp_atomictoolkit/mcp_server.py` and `workflows/`.
 
