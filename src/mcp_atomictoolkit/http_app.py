@@ -198,6 +198,16 @@ def _public_base_url(request: Request) -> str:
     return str(request.base_url).rstrip("/")
 
 
+def _cors_headers() -> dict[str, str]:
+    """Headers that allow MCP App sandboxes to read artifact responses."""
+    return {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+        "Access-Control-Allow-Headers": "*",
+        "Access-Control-Expose-Headers": "Content-Disposition, Content-Type, Content-Length",
+    }
+
+
 async def handle_healthz(request: Request) -> JSONResponse:
     return JSONResponse({
         "status": "ok",
@@ -241,18 +251,25 @@ async def handle_server_card(request: Request) -> JSONResponse:
 
 
 async def handle_artifact_download(request: Request):
+    if request.method == "OPTIONS":
+        return Response(status_code=204, headers=_cors_headers())
+
     artifact_id = request.path_params["artifact_id"]
     record = artifact_store.get(artifact_id)
     if record is None or not record.filepath.exists():
-        return JSONResponse({"error": "artifact_not_found", "artifact_id": artifact_id}, status_code=404)
+        resp = JSONResponse({"error": "artifact_not_found", "artifact_id": artifact_id}, status_code=404)
+        resp.headers.update(_cors_headers())
+        return resp
 
     is_html_preview = record.filepath.suffix.lower() == ".html"
-    return FileResponse(
+    response = FileResponse(
         path=record.filepath,
         filename=record.filepath.name,
         content_disposition_type="inline" if is_html_preview else "attachment",
         media_type="text/html; charset=utf-8" if is_html_preview else None,
     )
+    response.headers.update(_cors_headers())
+    return response
 
 
 async def handle_docs(request: Request) -> Response:
@@ -274,7 +291,11 @@ app = Starlette(
         Route("/docs", handle_docs),
         Route("/healthz", handle_healthz),
         Route("/.well-known/mcp/server-card.json", handle_server_card),
-        Route("/artifacts/{artifact_id:str}/{filename:str}", handle_artifact_download),
+        Route(
+            "/artifacts/{artifact_id:str}/{filename:str}",
+            handle_artifact_download,
+            methods=["GET", "HEAD", "OPTIONS"],
+        ),
         Route("/sse", handle_sse_no_slash, methods=["GET", "HEAD", "POST", "DELETE"]),
         Mount("/sse", app=_PathRewriteApp(_mcp_root_app, target_path="/")),
         Mount("/", app=_mcp_root_app),
