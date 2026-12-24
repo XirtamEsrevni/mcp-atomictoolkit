@@ -84,6 +84,9 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             "list_registered_calculators": "List calculators registered in the local registry.",
             "get_agent_guidance": "Return self-contained setup and operating instructions for agents.",
             "list_skills": "List available SKILL.md tutorials for agent-friendly workflows.",
+            "store_artifact": "Copy a file into durable object storage.",
+            "get_stored_artifact": "Retrieve a stored artifact by key.",
+            "list_stored_artifacts": "List objects in durable storage.",
             "generate_lattice_scan_dataset": "Generate a labeled lattice-scan dataset with provenance.",
             "assess_dataset": "Return energy statistics for a dataset manifest.",
             "fit_simple_ridge": "Fit a lightweight ridge energy model and register it.",
@@ -647,6 +650,31 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             ridge_lambda=ridge_lambda,
             output_filepath=output_filepath,
         )
+
+
+    @mcp.tool()
+    async def store_artifact(local_path: str, backend: str = "auto") -> Dict:
+        """Copy a local file into durable object storage and return its key.
+
+        Survives process restarts. Use the returned key with get_stored_artifact
+        or the existing artifact download flow.
+        """
+        from mcp_atomictoolkit.storage import store_file
+        return await asyncio.to_thread(store_file, local_path, backend)
+
+    @mcp.tool()
+    async def get_stored_artifact(key: str, dest_path: Optional[str] = None, backend: str = "auto") -> Dict:
+        """Retrieve a previously stored artifact by key."""
+        from mcp_atomictoolkit.storage import get_object_store
+        store = get_object_store(backend)
+        return await asyncio.to_thread(store.get, key, dest_path)
+
+    @mcp.tool()
+    async def list_stored_artifacts(prefix: str = "", backend: str = "auto") -> Dict:
+        """List objects in durable storage."""
+        from mcp_atomictoolkit.storage import get_object_store
+        items = await asyncio.to_thread(get_object_store(backend).list, prefix)
+        return {"count": len(items), "items": items, "backend": get_object_store(backend).name}
 
     _REGISTERED = True
 
