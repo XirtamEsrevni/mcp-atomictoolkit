@@ -221,8 +221,7 @@ def with_downloadable_artifacts(result: Dict[str, Any]) -> Dict[str, Any]:
 
         mime_type, _ = mimetypes.guess_type(record.filepath.name)
         rel_url = f"/artifacts/{record.artifact_id}/{record.filepath.name}"
-        artifacts.append(
-            {
+        entry = {
                 "label": label,
                 "id": record.artifact_id,
                 "artifact_type": _guess_artifact_type(record.filepath),
@@ -230,7 +229,21 @@ def with_downloadable_artifacts(result: Dict[str, Any]) -> Dict[str, Any]:
                 "filepath": str(record.filepath),
                 "download_url": f"{base_url}{rel_url}" if base_url else rel_url,
             }
-        )
+        # Optional durable offload
+        try:
+            always = os.environ.get("ATOMIC_ALWAYS_OFFLOAD") == "1"
+            threshold = int(os.environ.get("ATOMIC_OFFLOAD_THRESHOLD", "0" if always else "1000000000"))
+            size = record.filepath.stat().st_size
+            if always or size >= threshold:
+                from mcp_atomictoolkit.storage import store_file
+                meta = store_file(str(record.filepath))
+                entry["storage_key"] = meta.get("key")
+                entry["sha256"] = meta.get("sha256")
+                entry["storage_backend"] = meta.get("backend")
+                entry["durable"] = True
+        except Exception:
+            entry["durable"] = False
+        artifacts.append(entry)
 
         preview_html = _write_structure_preview_html(record.filepath, rel_url)
         if preview_html and preview_html.exists():
