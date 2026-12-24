@@ -263,3 +263,60 @@ def curate_dataset(
     payload = {"structures": kept, "parent_manifest": str(src.absolute()), "filter": {"energy_min": energy_min, "energy_max": energy_max}}
     out.write_text(json.dumps(payload, indent=2))
     return {"status": "ok", "n_kept": len(kept), "n_original": len(structures), "manifest": str(out.absolute())}
+
+
+def generate_dataset_from_trajectory(
+    trajectory_path: str,
+    stride: int = 10,
+    max_frames: int = 20,
+    calculator_name: str = "auto",
+    relabel: bool = True,
+    output_dir: str = "datasets/from_traj",
+    name: str = "from_traj",
+) -> Dict[str, Any]:
+    """Sample frames from a trajectory, optionally re-label, and write a dataset manifest."""
+    from ase.io import read, write
+    from mcp_atomictoolkit.workflows.core import single_point_workflow
+    from mcp_atomictoolkit.workflows.dataset_provenance import build_dataset_provenance, save_dataset_manifest
+
+    frames = read(trajectory_path, index=":")
+    if not isinstance(frames, list):
+        frames = [frames]
+    selected = frames[:: max(1, stride)][:max_frames]
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    structures = []
+    source_files = []
+    for i, atoms in enumerate(selected):
+        fname = out / f"frame_{i:03d}.extxyz"
+        write(str(fname), atoms)
+        energy = None
+        if relabel:
+            sp = single_point_workflow(input_filepath=str(fname), calculator_name=calculator_name)
+            if isinstance(sp, dict):
+                energy = sp.get("energy") or (sp.get("result") or {}).get("energy")
+        else:
+            try:
+                energy = float(atoms.get_potential_energy())
+            except Exception:
+                energy = None
+        structures.append({"filepath": str(fname), "frame_index": i * stride, "energy": energy})
+        source_files.append(str(fname))
+
+    prov = build_dataset_provenance(
+        name=name,
+        source_files=source_files,
+        calculator_name=calculator_name,
+        generation_params={"trajectory": trajectory_path, "stride": stride, "max_frames": max_frames, "relabel": relabel},
+        notes="sampled from MD trajectory",
+    )
+    manifest = out / "manifest.json"
+    save_dataset_manifest(structures, prov, str(manifest))
+    return {
+        "status": "ok",
+        "name": name,
+        "n_frames": len(structures),
+        "manifest": str(manifest.absolute()),
+        "structures": structures,
+        "provenance": prov,
+    }

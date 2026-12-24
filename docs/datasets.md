@@ -41,3 +41,16 @@ Identical content produces the same content hash. Re-upload or re-generation of 
 - Skills: `skills/dataset-generation/SKILL.md`
 - Fitting tools consume the same structure files.
 - Provenance helpers: `workflows/dataset_provenance.py`
+
+
+## From an MD trajectory
+```
+generate_dataset_from_trajectory(
+  trajectory_path="md.extxyz",
+  stride=10,
+  max_frames=20,
+  calculator_name="auto",
+  relabel=true
+)
+```
+Samples frames, optionally re-labels with a calculator, and writes a provenance manifest. The parent trajectory path is recorded in the generation parameters.
