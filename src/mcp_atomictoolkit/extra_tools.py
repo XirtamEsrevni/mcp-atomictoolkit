@@ -87,6 +87,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             "store_artifact": "Copy a file into durable object storage.",
             "get_stored_artifact": "Retrieve a stored artifact by key.",
             "list_stored_artifacts": "List objects in durable storage.",
+            "run_end_to_end_recipe": "One-call generate → fit → validate → short MD.",
             "generate_lattice_scan_dataset": "Generate a labeled lattice-scan dataset with provenance.",
             "assess_dataset": "Return energy statistics for a dataset manifest.",
             "fit_simple_ridge": "Fit a lightweight ridge energy model and register it.",
@@ -119,7 +120,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
                     "manipulate_structure_workflow / analyze_structure_workflow",
                     "optimize_structure_workflow / single_point_workflow",
                     "run_md_workflow or submit_md_job + get_job",
-                    "analyze_trajectory_workflow / autocorrelation_workflow"
+                    "analyze_trajectory_workflow / autocorrelation_workflow",
+                    "run_end_to_end_recipe (single-call alternative)"
                 ],
                 "artifact_rules": "Use download_url fields. Do not request binary content in the tool result.",
                 "error_rules": "Follow the hints list and next_action. Adjust arguments and retry the same tool.",
@@ -675,6 +677,29 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
         from mcp_atomictoolkit.storage import get_object_store
         items = await asyncio.to_thread(get_object_store(backend).list, prefix)
         return {"count": len(items), "items": items, "backend": get_object_store(backend).name}
+    async def run_end_to_end_recipe(
+        formula: str = "Cu",
+        crystal_system: str = "fcc",
+        n_points: int = 5,
+        calculator_name: str = "auto",
+        md_steps: int = 20,
+    ) -> Dict:
+        """One-call loop: generate lattice-scan dataset, fit ridge, validate, short MD.
+
+        Useful when intermediate files may not survive across separate tool calls.
+        Returns dataset manifest, fit RMSE, validation single-point, and MD result.
+        """
+        from mcp_atomictoolkit.workflows.run_recipe import run_end_to_end_recipe as _run
+        return await asyncio.to_thread(
+            run_tool,
+            "run_end_to_end_recipe",
+            _run,
+            formula=formula,
+            crystal_system=crystal_system,
+            n_points=n_points,
+            calculator_name=calculator_name,
+            md_steps=md_steps,
+        )
 
     _REGISTERED = True
 

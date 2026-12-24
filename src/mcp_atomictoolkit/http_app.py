@@ -183,6 +183,7 @@ TOOL_NAMES = [
     "store_artifact",
     "get_stored_artifact",
     "list_stored_artifacts",
+    "run_end_to_end_recipe",
     "fit_lj_and_save",
     "fit_morse_and_save",
     "fit_buckingham_and_save",
