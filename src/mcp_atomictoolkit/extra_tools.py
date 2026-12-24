@@ -84,6 +84,8 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             "list_registered_calculators": "List calculators registered in the local registry.",
             "get_agent_guidance": "Return self-contained setup and operating instructions for agents.",
             "list_skills": "List available SKILL.md tutorials for agent-friendly workflows.",
+            "generate_lattice_scan_dataset": "Generate a labeled lattice-scan dataset with provenance.",
+            "assess_dataset": "Return energy statistics for a dataset manifest.",
         }
         return {
             "tools": [
@@ -579,6 +581,49 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
     async def list_registered_calculators() -> Dict:
         """List calculators registered from files."""
         return run_tool("list_registered_calculators", list_registered)
+
+
+    @mcp.tool()
+    async def generate_lattice_scan_dataset(
+        formula: str = "Cu",
+        crystal_system: str = "fcc",
+        lattice_min: float = 3.5,
+        lattice_max: float = 4.5,
+        n_points: int = 5,
+        calculator_name: str = "auto",
+        output_dir: str = "datasets/lattice_scan",
+        name: str = "lattice_scan",
+    ) -> Dict:
+        """Generate a labeled lattice-scan dataset (structures + energies + provenance manifest).
+
+        Useful for analytical fitting or simple ML models. Works with EMT on free hosts.
+        Returns manifest path, structure list, and provenance.
+        """
+        from mcp_atomictoolkit.workflows.dataset_gen import generate_lattice_scan_dataset as _gen
+        return await asyncio.to_thread(
+            run_tool,
+            "generate_lattice_scan_dataset",
+            _gen,
+            formula=formula,
+            crystal_system=crystal_system,
+            lattice_min=lattice_min,
+            lattice_max=lattice_max,
+            n_points=n_points,
+            calculator_name=calculator_name,
+            output_dir=output_dir,
+            name=name,
+        )
+
+    @mcp.tool()
+    async def assess_dataset(manifest_path: str) -> Dict:
+        """Return basic energy statistics for a dataset manifest JSON."""
+        from mcp_atomictoolkit.workflows.dataset_gen import assess_dataset as _assess
+        return await asyncio.to_thread(
+            run_tool,
+            "assess_dataset",
+            _assess,
+            manifest_path=manifest_path,
+        )
 
     _REGISTERED = True
 

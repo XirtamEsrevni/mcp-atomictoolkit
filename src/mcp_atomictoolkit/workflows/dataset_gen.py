@@ -80,3 +80,30 @@ def generate_lattice_scan_dataset(
         "structures": structures,
         "provenance": prov,
     }
+
+
+def assess_dataset(manifest_path: str) -> Dict[str, Any]:
+    """Return basic statistics for a dataset manifest.
+
+    Expects a JSON file produced by generate_lattice_scan_dataset (or compatible).
+    """
+    import json
+    path = Path(manifest_path)
+    if not path.exists():
+        return {"status": "error", "message": f"manifest not found: {manifest_path}"}
+    data = json.loads(path.read_text())
+    structures = data.get("structures") or data.get("entries") or []
+    energies = [s.get("energy") for s in structures if s.get("energy") is not None]
+    energies = [float(e) for e in energies]
+    if not energies:
+        return {"status": "ok", "n_structures": len(structures), "n_labeled": 0, "note": "no energies found"}
+    return {
+        "status": "ok",
+        "n_structures": len(structures),
+        "n_labeled": len(energies),
+        "energy_min": min(energies),
+        "energy_max": max(energies),
+        "energy_mean": sum(energies) / len(energies),
+        "energy_span": max(energies) - min(energies),
+        "manifest": str(path.absolute()),
+    }
