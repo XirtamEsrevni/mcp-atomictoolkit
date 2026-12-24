@@ -167,6 +167,7 @@ TOOL_NAMES = [
     "write_structure_file",
     "optimize_with_mlip",
     "create_download_artifact",
+    "describe_job_limits",
     "submit_md_job",
     "get_job",
     "list_jobs",

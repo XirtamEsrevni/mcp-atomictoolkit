@@ -21,3 +21,15 @@ Job records store the external ID (Modal FunctionCall object id when applicable)
 - `docs/jobs.md`
 - `docs/async-worker-paradigm.md`
 - Skills: `skills/durable-jobs/SKILL.md`
+
+
+## One-command Modal enablement
+```bash
+pip install modal
+modal token set          # or set MODAL_TOKEN_ID / MODAL_TOKEN_SECRET
+modal deploy src/mcp_atomictoolkit/compute/modal_app.py
+```
+Then call tools with `backend="modal"` or `"auto"`. Check readiness with `describe_job_limits` or `list_compute_backends`.
+
+## Free-tier limits
+Set `ATOMIC_FREE_TIER=1` (or run on Render) to clamp MD steps (default max 40). The clamp is reported by `describe_job_limits` so agents can choose Modal or reduce scope.

@@ -700,6 +700,30 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             calculator_name=calculator_name,
             md_steps=md_steps,
         )
+    async def describe_job_limits() -> Dict:
+        """Report free-tier clamps, Modal readiness, and recommended backend.
+
+        Agents should call this before long MD/NEB/phonon jobs.
+        """
+        import os
+        from mcp_atomictoolkit.compute import get_backend
+        from mcp_atomictoolkit.compute.modal import modal_available
+        auto = get_backend("auto")
+        free_tier = os.environ.get("ATOMIC_FREE_TIER", "0") == "1" or os.environ.get("RENDER") == "true"
+        max_md_steps = int(os.environ.get("ATOMIC_MAX_MD_STEPS", "40" if free_tier else "10000"))
+        return {
+            "status": "ok",
+            "free_tier": free_tier,
+            "max_md_steps": max_md_steps,
+            "modal_available": modal_available(),
+            "auto_backend": auto.name,
+            "hints": [
+                "Prefer submit_md_job + get_job for runs longer than a few seconds.",
+                "On free tier, MD steps are clamped; increase via ATOMIC_MAX_MD_STEPS or use backend='modal'.",
+                "Enable Modal with: pip install modal && modal token set && modal deploy src/mcp_atomictoolkit/compute/modal_app.py",
+                "Store large outputs with store_artifact so they survive restarts.",
+            ],
+        }
 
     _REGISTERED = True
 
