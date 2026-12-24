@@ -62,3 +62,7 @@ On the lite image, `calculator_name='auto'` falls through to EMT for Al/Cu/Ag/Au
 ```
 
 Keep MD `steps` and supercells small on free CPU. Prefer `relax_and_md_workflow` with `steps<=50` and EMT.
+
+
+## Health check
+`GET /healthz` reports status, version, tool count, active object store backend, Modal availability, auto compute backend, free-tier flag, and max MD steps.

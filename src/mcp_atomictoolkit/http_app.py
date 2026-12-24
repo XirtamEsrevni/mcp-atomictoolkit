@@ -221,11 +221,34 @@ def _cors_headers() -> dict[str, str]:
 
 
 async def handle_healthz(request: Request) -> JSONResponse:
+    import os
+    object_store = "local"
+    modal_ok = False
+    auto_backend = "local"
+    try:
+        from mcp_atomictoolkit.storage import get_object_store
+        object_store = get_object_store("auto").name
+    except Exception:
+        pass
+    try:
+        from mcp_atomictoolkit.compute import get_backend
+        from mcp_atomictoolkit.compute.modal import modal_available
+        modal_ok = bool(modal_available())
+        auto_backend = get_backend("auto").name
+    except Exception:
+        pass
+    free_tier = os.environ.get("ATOMIC_FREE_TIER", "0") == "1" or os.environ.get("RENDER") == "true"
+    max_md = int(os.environ.get("ATOMIC_MAX_MD_STEPS", "40" if free_tier else "10000"))
     return JSONResponse({
         "status": "ok",
         "service": "atomictoolkit",
-        "version": "0.2.1",
+        "version": "0.2.2",
         "tool_count": len(TOOL_NAMES),
+        "object_store": object_store,
+        "modal_available": modal_ok,
+        "auto_backend": auto_backend,
+        "free_tier": free_tier,
+        "max_md_steps": max_md,
     })
 
 
@@ -236,7 +259,7 @@ async def handle_server_card(request: Request) -> JSONResponse:
             "name": "atomictoolkit",
             "displayName": "Atomistic Toolkit MCP",
             "description": "MCP server for atomistic structure generation, defects, surfaces, elasticity, EOS, and molecular dynamics.",
-            "version": "0.2.1",
+            "version": "0.2.2",
             "homepage": base_url,
             "documentationUrl": f"{base_url}/docs",
             "defaultTransport": {"type": "streamable-http", "url": f"{base_url}/"},
