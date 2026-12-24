@@ -99,12 +99,47 @@ def fit_simple_ridge(
     )
     out_path = save_fit_with_provenance(parameters, provenance, output_filepath)
 
+    plot = residual_plot(input_paths, reference_energies, w, output_filepath.replace(".json", "_residuals.png"))
     return {
         "status": "ok",
         "name": name,
+        "residual_plot": plot,
         "rmse": rmse,
         "weights": w.tolist(),
         "output_filepath": out_path,
         "provenance": provenance,
         "registered": True,
     }
+
+
+def residual_plot(input_paths, reference_energies, weights, output_path: str = "residuals.png") -> str:
+    """Write a simple residual scatter plot (predicted vs reference)."""
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except Exception:
+        return ""
+    import numpy as np
+    from ase.io import read
+    preds = []
+    for path in input_paths:
+        atoms = read(path)
+        vol = float(atoms.get_volume())
+        n = float(len(atoms))
+        feats = np.array([1.0, vol, n])
+        preds.append(float(np.dot(weights, feats)))
+    refs = [float(e) for e in reference_energies]
+    fig, ax = plt.subplots()
+    ax.scatter(refs, preds)
+    lims = [min(refs + preds), max(refs + preds)]
+    ax.plot(lims, lims, "--", color="gray")
+    ax.set_xlabel("reference energy")
+    ax.set_ylabel("predicted energy")
+    ax.set_title("Ridge residuals")
+    fig.tight_layout()
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out)
+    plt.close(fig)
+    return str(out.absolute())
