@@ -699,6 +699,51 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             n_points=n_points,
             calculator_name=calculator_name,
             md_steps=md_steps,
+    async def generate_strained_dataset(
+        formula: str = "Cu",
+        crystal_system: str = "fcc",
+        lattice_constant: float = 3.6,
+        strain_min: float = -0.02,
+        strain_max: float = 0.02,
+        n_points: int = 5,
+        calculator_name: str = "auto",
+    ) -> Dict:
+        """Generate an isotropically strained dataset with energies and provenance."""
+        from mcp_atomictoolkit.workflows.dataset_gen import generate_strained_dataset as _gen
+        return await asyncio.to_thread(
+            run_tool, "generate_strained_dataset", _gen,
+            formula=formula, crystal_system=crystal_system, lattice_constant=lattice_constant,
+            strain_min=strain_min, strain_max=strain_max, n_points=n_points, calculator_name=calculator_name,
+        )
+
+    @mcp.tool()
+    async def generate_vacancy_dataset(
+        formula: str = "Cu",
+        crystal_system: str = "fcc",
+        lattice_constant: float = 3.6,
+        supercell: int = 2,
+        calculator_name: str = "auto",
+    ) -> Dict:
+        """Generate perfect + vacancy structures with energies and provenance."""
+        from mcp_atomictoolkit.workflows.dataset_gen import generate_vacancy_dataset as _gen
+        return await asyncio.to_thread(
+            run_tool, "generate_vacancy_dataset", _gen,
+            formula=formula, crystal_system=crystal_system, lattice_constant=lattice_constant,
+            supercell=supercell, calculator_name=calculator_name,
+        )
+
+    @mcp.tool()
+    async def curate_dataset(
+        manifest_path: str,
+        energy_min: Optional[float] = None,
+        energy_max: Optional[float] = None,
+        output_path: str = "datasets/curated/manifest.json",
+    ) -> Dict:
+        """Filter a dataset manifest by energy window and write a new version."""
+        from mcp_atomictoolkit.workflows.dataset_gen import curate_dataset as _cur
+        return await asyncio.to_thread(
+            run_tool, "curate_dataset", _cur,
+            manifest_path=manifest_path, energy_min=energy_min, energy_max=energy_max, output_path=output_path,
         )
 
     _REGISTERED = True
