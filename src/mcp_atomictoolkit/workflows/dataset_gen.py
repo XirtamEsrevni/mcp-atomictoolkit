@@ -83,30 +83,49 @@ def generate_lattice_scan_dataset(
 
 
 def assess_dataset(manifest_path: str) -> Dict[str, Any]:
-    """Return basic statistics for a dataset manifest.
-
-    Expects a JSON file produced by generate_lattice_scan_dataset (or compatible).
-    """
+    """Return energy/force stats, content hash, and a simple diversity signal."""
+    import hashlib
     import json
     path = Path(manifest_path)
     if not path.exists():
         return {"status": "error", "message": f"manifest not found: {manifest_path}"}
-    data = json.loads(path.read_text())
+    raw = path.read_text()
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    data = json.loads(raw)
     structures = data.get("structures") or data.get("entries") or []
-    energies = [s.get("energy") for s in structures if s.get("energy") is not None]
-    energies = [float(e) for e in energies]
-    if not energies:
-        return {"status": "ok", "n_structures": len(structures), "n_labeled": 0, "note": "no energies found"}
-    return {
+    energies = [float(s["energy"]) for s in structures if s.get("energy") is not None]
+    forces = []
+    for s in structures:
+        f = s.get("forces") or s.get("max_force")
+        if isinstance(f, (int, float)):
+            forces.append(float(f))
+        elif isinstance(f, list) and f and isinstance(f[0], (int, float)):
+            forces.append(max(abs(x) for x in f))
+    out: Dict[str, Any] = {
         "status": "ok",
         "n_structures": len(structures),
         "n_labeled": len(energies),
-        "energy_min": min(energies),
-        "energy_max": max(energies),
-        "energy_mean": sum(energies) / len(energies),
-        "energy_span": max(energies) - min(energies),
         "manifest": str(path.absolute()),
+        "manifest_sha256": digest,
     }
+    if energies:
+        out.update({
+            "energy_min": min(energies),
+            "energy_max": max(energies),
+            "energy_mean": sum(energies) / len(energies),
+            "energy_span": max(energies) - min(energies),
+            "diversity_energy_per_structure": (max(energies) - min(energies)) / max(1, len(energies)),
+        })
+    else:
+        out["note"] = "no energies found"
+    if forces:
+        out.update({
+            "force_max": max(forces),
+            "force_mean": sum(forces) / len(forces),
+            "n_with_forces": len(forces),
+        })
+    return out
+
 
 
 def generate_strained_dataset(

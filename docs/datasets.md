@@ -54,3 +54,7 @@ generate_dataset_from_trajectory(
 )
 ```
 Samples frames, optionally re-labels with a calculator, and writes a provenance manifest. The parent trajectory path is recorded in the generation parameters.
+
+
+## Assessment
+`assess_dataset` returns energy min/max/mean/span, optional force magnitude stats, `manifest_sha256` (content hash for versioning), and a simple diversity signal (`diversity_energy_per_structure`). Identical manifest content yields the same hash.
