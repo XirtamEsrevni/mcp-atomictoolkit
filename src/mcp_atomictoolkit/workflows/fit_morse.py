@@ -15,6 +15,7 @@ from ase.calculators.morse import MorsePotential
 from ase.io import read
 
 from mcp_atomictoolkit.calculator_registry import register_calculator
+from mcp_atomictoolkit.workflows.fit_provenance import build_fit_provenance, save_fit_with_provenance
 
 
 def _morse_energy(atoms_list, D: float, r0: float, alpha: float) -> np.ndarray:
@@ -110,8 +111,17 @@ def fit_morse_and_save(
         name=name,
         **kwargs,
     )
-    path = Path(output_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(result, indent=2), encoding="utf-8")
-    result["artifact"] = str(path)
+    prov = build_fit_provenance(
+        method="morse_grid_nelder",
+        input_filepath=input_paths[0] if input_paths else "",
+        parameters={
+            "D": result["D_eV"],
+            "r0": result["r0_Angstrom"],
+            "alpha": result["alpha_per_Angstrom"],
+        },
+        notes=f"n_structures={result['n_structures']}, rmse={result['rmse_eV']:.4f}",
+    )
+    result["provenance"] = prov
+    save_fit_with_provenance(result, prov, output_path)
+    result["artifact"] = str(Path(output_path).absolute())
     return result
