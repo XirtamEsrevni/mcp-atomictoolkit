@@ -179,6 +179,7 @@ TOOL_NAMES = [
     "submit_phonopy_bands_job",
     "generate_lattice_scan_dataset",
     "assess_dataset",
+    "fit_simple_ridge",
     "fit_lj_and_save",
     "fit_morse_and_save",
     "fit_buckingham_and_save",

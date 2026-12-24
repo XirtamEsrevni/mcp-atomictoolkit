@@ -86,6 +86,7 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             "list_skills": "List available SKILL.md tutorials for agent-friendly workflows.",
             "generate_lattice_scan_dataset": "Generate a labeled lattice-scan dataset with provenance.",
             "assess_dataset": "Return energy statistics for a dataset manifest.",
+            "fit_simple_ridge": "Fit a lightweight ridge energy model and register it.",
         }
         return {
             "tools": [
@@ -623,6 +624,28 @@ def register_extra_tools(mcp, run_tool: Callable[..., Dict]) -> None:
             "assess_dataset",
             _assess,
             manifest_path=manifest_path,
+    async def fit_simple_ridge(
+        input_paths: List[str],
+        reference_energies: List[float],
+        name: str = "fitted_ridge",
+        ridge_lambda: float = 1e-3,
+        output_filepath: str = "ridge_fit.json",
+    ) -> Dict:
+        """Fit a lightweight ridge model (energy vs volume) and register it.
+
+        Suitable for small datasets from generate_lattice_scan_dataset.
+        Returns RMSE, weights, and a provenance JSON artifact.
+        """
+        from mcp_atomictoolkit.workflows.fit_simple_ridge import fit_simple_ridge as _fit
+        return await asyncio.to_thread(
+            run_tool,
+            "fit_simple_ridge",
+            _fit,
+            input_paths=input_paths,
+            reference_energies=reference_energies,
+            name=name,
+            ridge_lambda=ridge_lambda,
+            output_filepath=output_filepath,
         )
 
     _REGISTERED = True
