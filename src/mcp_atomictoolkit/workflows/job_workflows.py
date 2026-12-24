@@ -13,6 +13,7 @@ from uuid import uuid4
 from mcp_atomictoolkit.jobs import STORE
 from mcp_atomictoolkit.md_runner import run_md
 from mcp_atomictoolkit.compute import get_backend
+from mcp_atomictoolkit.workflows.job_provenance import build_job_provenance, save_job_provenance
 
 
 def _render_step_cap() -> Optional[int]:
@@ -42,6 +43,7 @@ def _job_outputs(job_id: str, output_trajectory_filepath: str) -> Dict[str, str]
         "trajectory": str(root / name),
         "log": str(root / "md.log"),
         "summary": str(root / "md_summary.txt"),
+        "provenance": str(root / "provenance.json"),
     }
 
 
@@ -100,6 +102,16 @@ def submit_md_job(
             "trajectory_interval": trajectory_interval,
         }
 
+        # Build and save provenance early.
+        prov = build_job_provenance(
+            job_kind="md",
+            input_filepath=input_filepath,
+            parameters=params,
+            backend=backend,
+        )
+        save_job_provenance(prov, outputs["provenance"])
+        params["provenance_path"] = outputs["provenance"]
+
         backend_impl = get_backend(backend)
         backend_info = backend_impl.submit("md", params, job_id)
 
@@ -116,6 +128,7 @@ def submit_md_job(
             "error": backend_info.get("error"),
             "created_at": STORE._now() if hasattr(STORE, "_now") else None,
             "updated_at": None,
+            "provenance": prov,
             "reconnect": {
                 "tool": "get_job",
                 "job_id": job_id,
@@ -151,6 +164,7 @@ def submit_md_job(
             # Overwrite with the real STORE record that starts the thread.
             record = STORE.submit("md", _runner, params=params, job_id=job_id)
             record["backend"] = "local"
+            record["provenance"] = prov
 
         record["next_action"] = (
             f"Call get_job with job_id={job_id} until status is completed, failed, or cancelled. "
