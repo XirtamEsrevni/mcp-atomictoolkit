@@ -30,6 +30,10 @@ if _APPS_OK:
             "https://cdn.jsdelivr.net",
             "https://unpkg.com",
             "https://3Dmol.org",
+            # Artifact download_urls resolve to the MCP server origin.
+            # Public demo origin plus wildcard so local / other deployments work.
+            "https://mcp-atomictoolkit-zlf0.onrender.com",
+            "*",
         ],
     )
 else:
@@ -142,8 +146,10 @@ STRUCTURE_VIEW_HTML = r'''<!DOCTYPE html>
       return "xyz";
     }
     function isTrajectory(url, artifact) {
-      const lower = (url + (artifact?.label || "")).toLowerCase();
-      return lower.includes("traj") || lower.endsWith(".traj") || artifact?.artifact_type === "trajectory";
+      // Prefer explicit metadata over URL heuristics.
+      if (artifact?.artifact_type === "trajectory") return true;
+      const lower = (url || "").toLowerCase();
+      return lower.endsWith(".traj") || lower.includes("/traj.") || lower.includes("trajectory.");
     }
     app.ontoolresult = async ({ content }) => {
       try {
